@@ -65,6 +65,8 @@ Rectangle {
         } else {
             busy = true
             statusRequest = requestType
+            if (screen === "reader")
+                statusText = ""
         }
         endpoint.sendMessage(requestType, JSON.stringify(payload))
     }
@@ -181,14 +183,13 @@ Rectangle {
             if (data.closed || (screen !== "reader" && screen !== "chapters"))
                 screen = "library"
         }
-        if (data.chapters) {
+        if (data.chapters && ownsStatus(replyType)) {
             chaptersState = data
             screen = "chapters"
         }
-        if (data.page_file || data.finished) {
+        if ((data.page_file || data.finished) && ownsStatus(replyType)) {
             if (data.finished) {
-                if (ownsStatus(replyType))
-                    statusText = "End of chapter"
+                statusText = "End of chapter"
             } else {
                 var keepFooter = screen === "reader" && footerShown
                 reader = data

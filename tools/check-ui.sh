@@ -48,6 +48,7 @@ if command -v xdotool >/dev/null 2>&1 && command -v import >/dev/null 2>&1 && co
   if command -v tesseract >/dev/null 2>&1; then
     "$root/tools/check-reply-status.sh"
     "$root/tools/check-stale-status.sh"
+    "$root/tools/check-reader-race.sh"
   else
     echo "Skipping reply status check; tesseract is missing"
   fi
