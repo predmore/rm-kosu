@@ -192,12 +192,14 @@ Rectangle {
         }
         if (data.chapters && ownsStatus(replyType)) {
             chaptersState = data
-            screen = "chapters"
+            if (!(screen === "setup" && replyType === setupHold))
+                screen = "chapters"
         }
         if ((data.page_file || data.finished) && ownsStatus(replyType)) {
             if (data.finished) {
-                statusText = "End of chapter"
-            } else {
+                if (!(screen === "setup" && replyType === setupHold))
+                    statusText = "End of chapter"
+            } else if (!(screen === "setup" && replyType === setupHold)) {
                 var keepFooter = screen === "reader" && footerShown
                 reader = data
                 screen = "reader"

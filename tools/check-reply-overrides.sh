@@ -60,6 +60,9 @@ def do_POST(self):
     if "KosuLibrary" in query and mode() == "delay-library":
         print("delay library", flush=True)
         time.sleep(5)
+    if "KosuChapters" in query and mode() == "delay-chapters":
+        print("delay chapters", flush=True)
+        time.sleep(5)
     self.rfile = io.BytesIO(raw)
     self.headers.replace_header("Content-Length", str(len(raw)))
     return orig_post(self)
@@ -134,6 +137,29 @@ echo "$text" | grep -q "4999" || {
   echo "check-reply-overrides: late library reply discarded the Setup edit" >&2
   exit 1
 }
+
+# A chapter reply that finishes after Setup opens must leave Setup in place.
+echo ok >"$mode_file"
+xdotool mousemove --window "$win" 760 46 click 1
+sleep 1.4
+echo delay-chapters >"$mode_file"
+xdotool mousemove --window "$win" 140 360 click 1
+sleep 0.3
+xdotool mousemove --window "$win" 760 46 click 1
+sleep 0.6
+import -window "$win" "$shot_dir/setup-during-chapters.png"
+sleep 5.5
+import -window "$win" "$shot_dir/after-chapters.png"
+chapter_text=$(tesseract "$shot_dir/after-chapters.png" stdout --psm 6 2>/dev/null | tr '\n' ' ')
+echo "after chapters OCR: $chapter_text"
+echo "$chapter_text" | grep -qi "Connect" || {
+  echo "check-reply-overrides: late chapter reply closed Setup" >&2
+  exit 1
+}
+if echo "$chapter_text" | grep -qi "Harbor Lights"; then
+  echo "check-reply-overrides: late chapter reply replaced Setup with the chapter list" >&2
+  exit 1
+fi
 
 if grep -Eiq "is not a type|unavailable|does not exist|ReferenceError|TypeError" "$qml_log"; then
   cat "$qml_log"
