@@ -45,25 +45,25 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version=$(tr -d '[:space:]' < VERSION)
+          cat > dist/RELEASE_NOTES.md <<EOF
+          Kosu ${version} for Remarkable tablets.
+
+          Vellum packages:
+          - Paper Pro, Paper Pro Move, Paper Pure: rm-kosu-${version}-r0.aarch64.apk
+          - reMarkable 1 and 2: rm-kosu-${version}-r0.armv7.apk
+
+          AppLoad archives:
+          - rm-kosu-aarch64.tar.gz
+          - rm-kosu-armv7.tar.gz
+
+          Direct Vellum install, after copying the matching apk to the tablet:
+          vellum add --allow-untrusted rm-kosu-${version}-r0.<arch>.apk
+
+          Catalog install with vellum add rm-kosu or reManager needs a person to submit the release VELBUILD to vellum-dev/vellum after this release exists.
+          EOF
           gh release create "$GITHUB_REF_NAME" \
             --title "Kosu ${version}" \
-            --notes "$(cat <<EOF
-Kosu ${version} for Remarkable tablets.
-
-Vellum packages:
-- Paper Pro, Paper Pro Move, Paper Pure: rm-kosu-${version}-r0.aarch64.apk
-- reMarkable 1 and 2: rm-kosu-${version}-r0.armv7.apk
-
-AppLoad archives:
-- rm-kosu-aarch64.tar.gz
-- rm-kosu-armv7.tar.gz
-
-Direct Vellum install, after copying the matching apk to the tablet:
-vellum add --allow-untrusted rm-kosu-${version}-r0.<arch>.apk
-
-Catalog install with vellum add rm-kosu or reManager needs a person to submit the release VELBUILD to vellum-dev/vellum after this release exists.
-EOF
-)" \
+            --notes-file dist/RELEASE_NOTES.md \
             dist/rm-kosu-aarch64.tar.gz \
             dist/rm-kosu-armv7.tar.gz \
             "dist/rm-kosu-${version}-r0.aarch64.apk" \
