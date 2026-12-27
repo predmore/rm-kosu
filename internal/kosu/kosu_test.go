@@ -283,6 +283,31 @@ func TestSaveServerKeepsBlankPassword(t *testing.T) {
 	if server == nil || server.AuthMode != "none" || server.Password != "" {
 		t.Fatalf("auth none stored a submitted password: %+v", server)
 	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "secret", "home"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SaveServer("http://192.168.1.21:4567", "basic_auth", "reader", "", "other"); err == nil {
+		t.Fatal("blank password on a new address should be rejected")
+	}
+	if len(app.Settings.Servers) != 1 || app.Settings.Servers[0].Password != "secret" || app.Settings.Servers[0].BaseURL != "http://192.168.1.20:4567" {
+		t.Fatalf("new address copied or replaced the saved secret: %+v", app.Settings.Servers)
+	}
+}
+
+func TestPublicSettingsKeepsStoredPassword(t *testing.T) {
+	store, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := NewApp(store)
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "secret", "home"); err != nil {
+		t.Fatal(err)
+	}
+	_ = app.Snapshot()
+	server := app.ActiveServer()
+	if server == nil || server.Password != "secret" {
+		t.Fatalf("public settings cleared stored password: %+v", server)
+	}
 }
 
 func TestHandleUnknownOp(t *testing.T) {

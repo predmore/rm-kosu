@@ -79,11 +79,16 @@ func (a *App) SaveServer(baseURL, authMode, username, password, name string) err
 	if authMode == "none" {
 		password = ""
 	} else if password == "" {
+		kept := false
 		for i := range a.Settings.Servers {
 			if a.Settings.Servers[i].ID == id && a.Settings.Servers[i].Password != "" {
 				password = a.Settings.Servers[i].Password
+				kept = true
 				break
 			}
+		}
+		if !kept {
+			return fmt.Errorf("password_required")
 		}
 	}
 	server := Server{
@@ -603,7 +608,9 @@ func (a *App) UpdateSettings(direction, sortName, chapterOrder string, unreadOnl
 
 func (a *App) publicSettings() Settings {
 	settings := a.Settings
+	settings.Servers = append([]Server(nil), a.Settings.Servers...)
 	for i := range settings.Servers {
+		settings.Servers[i].HasPassword = settings.Servers[i].Password != ""
 		settings.Servers[i].Password = ""
 		settings.Servers[i].AccessToken = ""
 		settings.Servers[i].RefreshToken = ""

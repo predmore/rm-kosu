@@ -94,6 +94,8 @@ Rectangle {
             return "Connect to a Suwayomi server first."
         if (code === "unauthorized" || code === "auth")
             return "The server rejected that username or password."
+        if (code === "password_required")
+            return "Enter the password for this server."
         if (code === "before_start")
             return "This is the first page."
         if (code === "no_session")
@@ -122,6 +124,18 @@ Rectangle {
         if (shelf.settings && shelf.settings.category_id !== undefined && shelf.settings.category_id !== null)
             return shelf.settings.category_id
         return null
+    }
+
+    function addressHasPassword(url) {
+        var settings = (shelf.settings || snapshot.settings || {})
+        var servers = settings.servers || []
+        var want = (url || "").replace(/\/+$/, "")
+        for (var i = 0; i < servers.length; i++) {
+            var have = (servers[i].base_url || "").replace(/\/+$/, "")
+            if (have === want && servers[i].has_password)
+                return true
+        }
+        return false
     }
 
     function fillSetup() {
@@ -399,8 +413,8 @@ Rectangle {
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
         font.pixelSize: 20
-        color: statusText === "Saved for offline reading." || statusText === "End of chapter" ? mute : "#8a1c1c"
-        text: busy && statusText === "" ? "Loading…" : statusText
+        color: root.busy || statusText === "Saved for offline reading." || statusText === "End of chapter" ? mute : "#8a1c1c"
+        text: root.busy ? "Loading…" : statusText
     }
 
     // Setup
@@ -542,7 +556,7 @@ Rectangle {
                 }
             }
             Text {
-                visible: root.authMode !== "none"
+                visible: root.authMode !== "none" && root.addressHasPassword(urlField.text)
                 width: parent.width
                 wrapMode: Text.Wrap
                 font.pixelSize: 18
