@@ -43,6 +43,12 @@ cleanup
 trap - EXIT INT TERM
 if command -v xdotool >/dev/null 2>&1 && command -v import >/dev/null 2>&1 && command -v convert >/dev/null 2>&1 && command -v Xvfb >/dev/null 2>&1; then
   "$root/tools/check-chapter-cover.sh"
+  "$root/tools/check-category-scroll.sh"
+  if command -v tesseract >/dev/null 2>&1; then
+    "$root/tools/check-reply-status.sh"
+  else
+    echo "Skipping reply status check; tesseract is missing"
+  fi
 else
-  echo "Skipping chapter cover check; xdotool, import, convert, or Xvfb is missing"
+  echo "Skipping preview interaction checks; xdotool, import, convert, or Xvfb is missing"
 fi

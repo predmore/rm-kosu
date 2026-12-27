@@ -31,6 +31,8 @@ Rectangle {
     property string authMode: "none"
     property bool busy: false
     property string readerTitle: ""
+    property int statusRequest: 0
+    property var coverRequests: ({})
     readonly property bool canPrev: (reader.page || 0) > 1
 
     readonly property int shelfCols: Math.max(2, Math.floor((width - pad * 2 + 18) / 210))
@@ -41,23 +43,38 @@ Rectangle {
         id: endpoint
         applicationID: "rm-kosu"
         onMessageReceived: (type, contents) => {
+            var replyType = type - 1000
             var data
             try {
                 data = JSON.parse(contents)
             } catch (e) {
-                root.busy = false
-                root.statusText = "Kosu sent a reply this app could not read."
+                if (replyType === root.statusRequest) {
+                    root.busy = false
+                    root.statusText = "Kosu sent a reply this app could not read."
+                }
                 return
             }
-            root.handleReply(data)
+            root.handleReply(data, replyType)
         }
     }
 
     function send(payload) {
         requestType += 1
-        if (payload.op !== "cover")
+        if (payload.op === "cover") {
+            coverRequests[requestType] = true
+        } else {
             busy = true
+            statusRequest = requestType
+        }
         endpoint.sendMessage(requestType, JSON.stringify(payload))
+    }
+
+    function isCoverReply(replyType) {
+        return !!coverRequests[replyType]
+    }
+
+    function ownsStatus(replyType) {
+        return replyType === statusRequest
     }
 
     function fileUrl(path) {
@@ -124,17 +141,23 @@ Rectangle {
         authMode = server.auth_mode || "none"
     }
 
-    function handleReply(data) {
-        busy = false
+    function handleReply(data, replyType) {
+        var coverReply = isCoverReply(replyType)
+        if (coverReply)
+            delete coverRequests[replyType]
+        if (!coverReply && ownsStatus(replyType))
+            busy = false
         if (!data.ok) {
-            statusText = friendlyError(data.error)
+            if (!coverReply && ownsStatus(replyType))
+                statusText = friendlyError(data.error)
             return
         }
         if (data.saved) {
-            statusText = "Saved for offline reading."
+            if (ownsStatus(replyType))
+                statusText = "Saved for offline reading."
             return
         }
-        if (!data.cover_file || data.sections || data.chapters || data.page_file)
+        if (ownsStatus(replyType) && (!data.cover_file || data.sections || data.chapters || data.page_file))
             statusText = ""
         if (data.settings)
             snapshot = data
@@ -150,7 +173,8 @@ Rectangle {
         }
         if (data.page_file || data.finished) {
             if (data.finished) {
-                statusText = "End of chapter"
+                if (ownsStatus(replyType))
+                    statusText = "End of chapter"
             } else {
                 var keepFooter = screen === "reader" && footerShown
                 reader = data
@@ -558,7 +582,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             height: 68
-            contentWidth: categoryRow.width
+            contentWidth: categoryRow.x + categoryRow.width + pad
             flickableDirection: Flickable.HorizontalFlick
             clip: true
             Row {
