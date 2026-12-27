@@ -2,7 +2,7 @@
 
 Kosu is a manga reader for reMarkable tablets. It connects to a [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server) server on your network, shows that library, and lets you read the chapters on the tablet.
 
-Kosu is for people who already keep manga in Suwayomi and want to read it on a reMarkable 1, reMarkable 2, Paper Pro, Paper Pro Move, or Paper Pure. The current release is 0.1.1.
+Kosu is for people who already keep manga in Suwayomi and want to read it on a reMarkable 1, reMarkable 2, Paper Pro, Paper Pro Move, or Paper Pure. The current release is 0.1.2.
 
 If you already read in KOReader, use the [Kosu KOReader plugin](https://github.com/predmore/kosu.koplugin). This app is the standalone reMarkable reader.
 
@@ -43,7 +43,7 @@ Pick the package for the tablet:
 Kosu is not in the Vellum catalog yet. Download the matching `.apk` from the [latest GitHub Release](https://github.com/predmore/rm-kosu/releases/latest), copy it to the tablet, and install it:
 
 ```sh
-vellum add --allow-untrusted rm-kosu-0.1.1-r0.aarch64.apk
+vellum add --allow-untrusted rm-kosu-0.1.2-r0.aarch64.apk
 ```
 
 Use the `armv7` file on reMarkable 1 or 2. Reload AppLoad, then open **Kosu**.
@@ -78,7 +78,7 @@ To build and copy from Linux with Go and Qt's `rcc`:
 
 Use `armv7` on reMarkable 1 or 2. The files land in `/home/root/xovi/exthome/appload/kosu/`.
 
-To publish a release, set `VERSION` to the new `MAJOR.MINOR.PATCH`, merge that change to `main`, then tag `v` plus that version on the `main` commit and push the tag. GitHub Actions tests, builds the AppLoad tarballs and Vellum `.apk` files, and publishes the GitHub Release. The current release is `v0.1.1`. After a person submits the release `VELBUILD` to [vellum-dev/vellum](https://github.com/vellum-dev/vellum) and the maintainers publish it, the same app installs with `vellum add rm-kosu` or from reManager.
+To publish a release, set `VERSION` to the new `MAJOR.MINOR.PATCH`, merge that change to `main`, then tag `v` plus that version on the `main` commit and push the tag. GitHub Actions tests, builds the AppLoad tarballs and Vellum `.apk` files, and publishes the GitHub Release. The current release is `v0.1.2`. After a person submits the release `VELBUILD` to [vellum-dev/vellum](https://github.com/vellum-dev/vellum) and the maintainers publish it, the same app installs with `vellum add rm-kosu` or from reManager.
 
 ## License
 
