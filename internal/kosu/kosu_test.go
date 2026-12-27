@@ -243,6 +243,31 @@ func TestCloseChapterReturnsChapterList(t *testing.T) {
 	}
 }
 
+func TestSaveServerKeepsBlankPassword(t *testing.T) {
+	store, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := NewApp(store)
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "secret", "home"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "", "home"); err != nil {
+		t.Fatal(err)
+	}
+	server := app.ActiveServer()
+	if server == nil || server.Password != "secret" {
+		t.Fatalf("blank save cleared password: %+v", server)
+	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "next", "home"); err != nil {
+		t.Fatal(err)
+	}
+	server = app.ActiveServer()
+	if server == nil || server.Password != "next" {
+		t.Fatalf("typed password was not stored: %+v", server)
+	}
+}
+
 func TestHandleUnknownOp(t *testing.T) {
 	store, _ := OpenStore(t.TempDir())
 	app := NewApp(store)

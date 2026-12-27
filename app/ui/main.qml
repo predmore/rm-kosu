@@ -31,6 +31,7 @@ Rectangle {
     property string authMode: "none"
     property bool busy: false
     property string readerTitle: ""
+    readonly property bool canPrev: (reader.page || 0) > 1
 
     readonly property int shelfCols: Math.max(2, Math.floor((width - pad * 2 + 18) / 210))
     readonly property int shelfGap: 18
@@ -119,6 +120,7 @@ Rectangle {
             return
         urlField.text = server.base_url || ""
         userField.text = server.username || ""
+        passField.text = ""
         authMode = server.auth_mode || "none"
     }
 
@@ -372,6 +374,7 @@ Rectangle {
                     font.pixelSize: 24
                     color: ink
                     placeholderText: "http://192.168.1.20:4567"
+                    placeholderTextColor: mute
                     background: Item {}
                     selectByMouse: true
                 }
@@ -431,6 +434,7 @@ Rectangle {
                     font.pixelSize: 24
                     color: ink
                     placeholderText: "Username"
+                    placeholderTextColor: mute
                     background: Item {}
                     selectByMouse: true
                 }
@@ -456,9 +460,18 @@ Rectangle {
                     color: ink
                     echoMode: TextInput.Password
                     placeholderText: "Password"
+                    placeholderTextColor: mute
                     background: Item {}
                     selectByMouse: true
                 }
+            }
+            Text {
+                visible: root.authMode !== "none"
+                width: parent.width
+                wrapMode: Text.Wrap
+                font.pixelSize: 18
+                color: mute
+                text: "Leave the password blank to keep the saved password."
             }
             Rectangle {
                 width: parent.width
@@ -864,6 +877,9 @@ Rectangle {
                 height: 2
                 color: line
             }
+            MouseArea {
+                anchors.fill: parent
+            }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
@@ -917,6 +933,9 @@ Rectangle {
                 height: 2
                 color: line
             }
+            MouseArea {
+                anchors.fill: parent
+            }
             Rectangle {
                 id: prevButton
                 anchors.verticalCenter: parent.verticalCenter
@@ -925,18 +944,19 @@ Rectangle {
                 width: 148
                 height: 64
                 radius: 4
-                color: (reader.page || 0) > 1 ? card : "#efeae0"
+                color: root.canPrev ? card : paper
                 border.width: 2
-                border.color: (reader.page || 0) > 1 ? ink : line
+                border.color: ink
                 Text {
                     anchors.centerIn: parent
-                    color: (reader.page || 0) > 1 ? ink : mute
+                    color: ink
                     font.pixelSize: 22
+                    font.bold: true
                     text: "Previous"
                 }
                 MouseArea {
                     anchors.fill: parent
-                    enabled: (reader.page || 0) > 1
+                    enabled: root.canPrev
                     onClicked: root.turn(-1)
                 }
             }
@@ -959,6 +979,7 @@ Rectangle {
                     anchors.centerIn: parent
                     color: paper
                     font.pixelSize: 22
+                    font.bold: true
                     text: "Next"
                 }
                 MouseArea {
@@ -967,14 +988,24 @@ Rectangle {
                 }
             }
         }
-        Text {
-            visible: root.footerShown && statusText !== ""
+        Rectangle {
+            visible: root.statusText !== ""
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 120
-            font.pixelSize: 22
-            color: ink
-            text: statusText
+            anchors.bottomMargin: root.footerShown ? 132 : 28
+            width: Math.min(root.width - pad * 2, readerStatus.implicitWidth + 36)
+            height: 48
+            radius: 4
+            color: paper
+            border.width: 2
+            border.color: ink
+            Text {
+                id: readerStatus
+                anchors.centerIn: parent
+                font.pixelSize: 22
+                color: ink
+                text: root.statusText
+            }
         }
     }
 }
