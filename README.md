@@ -34,7 +34,7 @@ Install [Vellum](https://vellum.delivery/) first. [reManager](https://remanager.
 Until Kosu is listed in the Vellum index, download the matching `.apk` from the [latest GitHub Release](https://github.com/predmore/rm-kosu/releases/latest), copy it to the tablet, and install it:
 
 ```sh
-vellum add --allow-untrusted rm-kosu-0.1.0-r0.aarch64.apk
+vellum add --allow-untrusted rm-kosu-0.1.1-r0.aarch64.apk
 ```
 
 Use the `armv7` file on reMarkable 1 or 2. Reload AppLoad, then open **Kosu**. After a person submits the release `VELBUILD` to [vellum-dev/vellum](https://github.com/vellum-dev/vellum) and the maintainers publish it, the same app installs with `vellum add rm-kosu` or from reManager.
@@ -61,13 +61,13 @@ xovi is tethered: after a reboot, start xovi again before AppLoad will show the 
 ```sh
 git checkout main
 git pull origin main
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 The tag must be `v` plus the `VERSION` file, and the tagged commit must already be on `main`. GitHub Actions then tests, builds the AppLoad tarballs and Vellum `.apk` files, and publishes a GitHub Release. Do not create the tag from a feature branch.
 
-The first release tag is `v0.1.0`.
+The first release tag is `v0.1.0`. The current release is `v0.1.1`.
 
 ## First run
 
