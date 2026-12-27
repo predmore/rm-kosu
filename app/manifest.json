@@ -1,0 +1,9 @@
+{
+  "name": "Kosu",
+  "loadsBackend": true,
+  "entry": "/ui/main.qml",
+  "id": "rm-kosu",
+  "supportsScaling": true,
+  "canHaveMultipleFrontends": false,
+  "aspectRatio": "auto"
+}

@@ -1,0 +1,6 @@
+/dist/
+/data/
+*.rcc
+app/backend/entry
+app/resources.rcc
+.kosu-write-test
