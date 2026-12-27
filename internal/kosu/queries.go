@@ -57,6 +57,7 @@ query KosuChapters($mangaId: Int!) {
     title
     author
     status
+    unreadCount
   }
   chapters(
     condition: { mangaId: $mangaId }

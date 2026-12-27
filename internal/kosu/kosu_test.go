@@ -128,7 +128,7 @@ func mockSuwayomi(t *testing.T) *httptest.Server {
 		case strings.Contains(payload.Query, "KosuLibrary"):
 			fmt.Fprint(w, `{"data":{"categories":{"nodes":[{"id":1,"name":"Shonen","order":0,"default":false},{"id":2,"name":"Mystery","order":1,"default":false}]},"mangas":{"nodes":[{"id":11,"title":"Harbor","author":"A","status":"ONGOING","unreadCount":2,"categories":{"nodes":[{"id":1}]}},{"id":12,"title":"Lantern","author":"B","status":"ONGOING","unreadCount":0,"categories":{"nodes":[{"id":2}]}},{"id":13,"title":"Loose","author":"C","status":"ONGOING","unreadCount":1,"categories":{"nodes":[]}}],"pageInfo":{"hasNextPage":false},"totalCount":3}}}`)
 		case strings.Contains(payload.Query, "KosuChapters"):
-			fmt.Fprint(w, `{"data":{"manga":{"id":11,"title":"Harbor","author":"A","status":"ONGOING"},"chapters":{"nodes":[{"id":101,"mangaId":11,"name":"Start","chapterNumber":1,"sourceOrder":1,"pageCount":3,"lastPageRead":0,"lastReadAt":0,"isRead":false,"isDownloaded":false},{"id":102,"mangaId":11,"name":"Next","chapterNumber":2,"sourceOrder":2,"pageCount":2,"lastPageRead":0,"lastReadAt":0,"isRead":false,"isDownloaded":false}]}}}`)
+			fmt.Fprint(w, `{"data":{"manga":{"id":11,"title":"Harbor","author":"A","status":"ONGOING","unreadCount":2},"chapters":{"nodes":[{"id":101,"mangaId":11,"name":"Start","chapterNumber":1,"sourceOrder":1,"pageCount":3,"lastPageRead":0,"lastReadAt":0,"isRead":false,"isDownloaded":false},{"id":102,"mangaId":11,"name":"Next","chapterNumber":2,"sourceOrder":2,"pageCount":2,"lastPageRead":0,"lastReadAt":0,"isRead":false,"isDownloaded":false}]}}}`)
 		case strings.Contains(payload.Query, "fetchChapterPages"):
 			fmt.Fprint(w, `{"data":{"fetchChapterPages":{"pages":["/api/v1/page/0?updateProgress=true","/api/v1/page/1","/api/v1/page/2"],"chapter":{"id":101,"mangaId":11,"pageCount":3,"lastPageRead":0,"lastReadAt":0,"isRead":false}}}}`)
 		case strings.Contains(payload.Query, "updateChapters"):
@@ -187,6 +187,9 @@ func TestLibraryStreamAndProgress(t *testing.T) {
 	if pageFile == "" {
 		t.Fatal("missing page file")
 	}
+	if opened["manga_title"] != "Harbor" || opened["chapter_title"] != "#1  Start" {
+		t.Fatalf("titles %+v", opened)
+	}
 	if _, err := os.Stat(pageFile); err != nil {
 		t.Fatal(err)
 	}
@@ -237,6 +240,120 @@ func TestCloseChapterReturnsChapterList(t *testing.T) {
 	}
 	if app.Session != nil {
 		t.Fatal("session should be closed")
+	}
+}
+
+func TestSaveServerKeepsBlankPassword(t *testing.T) {
+	store, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := NewApp(store)
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "secret", "home"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "", "home"); err != nil {
+		t.Fatal(err)
+	}
+	server := app.ActiveServer()
+	if server == nil || server.Password != "secret" {
+		t.Fatalf("blank save cleared password: %+v", server)
+	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "next", "home"); err != nil {
+		t.Fatal(err)
+	}
+	server = app.ActiveServer()
+	if server == nil || server.Password != "next" {
+		t.Fatalf("typed password was not stored: %+v", server)
+	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "none", "", "", "home"); err != nil {
+		t.Fatal(err)
+	}
+	server = app.ActiveServer()
+	if server == nil || server.AuthMode != "none" || server.Password != "" {
+		t.Fatalf("auth none kept password: %+v", server)
+	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "typed", "home"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "none", "", "typed", "home"); err != nil {
+		t.Fatal(err)
+	}
+	server = app.ActiveServer()
+	if server == nil || server.AuthMode != "none" || server.Password != "" {
+		t.Fatalf("auth none stored a submitted password: %+v", server)
+	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "secret", "home"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SaveServer("http://192.168.1.21:4567", "basic_auth", "reader", "", "other"); err == nil {
+		t.Fatal("blank password on a new address should be rejected")
+	}
+	if len(app.Settings.Servers) != 1 || app.Settings.Servers[0].Password != "secret" || app.Settings.Servers[0].BaseURL != "http://192.168.1.20:4567" {
+		t.Fatalf("new address copied or replaced the saved secret: %+v", app.Settings.Servers)
+	}
+}
+
+func TestPublicSettingsKeepsStoredPassword(t *testing.T) {
+	store, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := NewApp(store)
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "secret", "home"); err != nil {
+		t.Fatal(err)
+	}
+	_ = app.Snapshot()
+	server := app.ActiveServer()
+	if server == nil || server.Password != "secret" {
+		t.Fatalf("public settings cleared stored password: %+v", server)
+	}
+}
+
+func TestChaptersKeepsCaughtUpUnreadCount(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/graphql", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var payload struct {
+			Query string `json:"query"`
+		}
+		_ = json.Unmarshal(body, &payload)
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(payload.Query, "aboutServer"):
+			fmt.Fprint(w, `{"data":{"aboutServer":{"name":"Suwayomi","version":"2.0","revision":"test"}}}`)
+		case strings.Contains(payload.Query, "KosuLibrary"):
+			fmt.Fprint(w, `{"data":{"categories":{"nodes":[{"id":1,"name":"Shonen","order":0,"default":false}]},"mangas":{"nodes":[{"id":11,"title":"Harbor","author":"A","status":"ONGOING","unreadCount":2,"categories":{"nodes":[{"id":1}]}}],"pageInfo":{"hasNextPage":false},"totalCount":1}}}`)
+		case strings.Contains(payload.Query, "KosuChapters"):
+			fmt.Fprint(w, `{"data":{"manga":{"id":11,"title":"Harbor","author":"A","status":"ONGOING","unreadCount":0},"chapters":{"nodes":[{"id":101,"mangaId":11,"name":"Start","chapterNumber":1,"sourceOrder":1,"pageCount":3,"lastPageRead":3,"lastReadAt":1,"isRead":true,"isDownloaded":false}]}}}`)
+		default:
+			fmt.Fprint(w, `{"errors":[{"message":"unknown"}]}`)
+		}
+	})
+	mux.HandleFunc("/api/v1/manga/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/jpeg")
+		_, _ = w.Write(jpegBytes())
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	store, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := NewApp(store)
+	if err := app.SaveServer(server.URL, "none", "", "", "mock"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.Shelf(true); err != nil {
+		t.Fatal(err)
+	}
+	chapters, err := app.Chapters(11, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manga, _ := chapters["manga"].(Manga)
+	if manga.Unread != 0 {
+		t.Fatalf("caught-up unread count was replaced with the library cache: %d", manga.Unread)
 	}
 }
 

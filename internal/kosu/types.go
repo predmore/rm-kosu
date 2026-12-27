@@ -7,6 +7,7 @@ type Server struct {
 	AuthMode        string `json:"auth_mode"`
 	Username        string `json:"username"`
 	Password        string `json:"password"`
+	HasPassword     bool   `json:"has_password"`
 	AccessToken     string `json:"access_token,omitempty"`
 	RefreshToken    string `json:"refresh_token,omitempty"`
 	AccessExpiresAt int64  `json:"access_expires_at,omitempty"`

@@ -12,7 +12,7 @@ The KOReader plugin lives in [predmore/kosu.koplugin](https://github.com/predmor
 - Show the library as a cover grid grouped by category, with Uncategorized last.
 - Sort by title, unread count, or last read, and hide titles with nothing unread.
 - Open a chapter and stream pages. The current page is downloaded first; the next pages are stored on disk, not kept decoded in memory.
-- Turn pages with the left and right thirds of the screen. Manga defaults to right-to-left: the left side moves forward. A center tap shows the page bar. Close returns to the chapter list.
+- Turn pages with the left and right thirds of the screen. Manga defaults to right-to-left: the left side moves forward. A center tap shows the page bar, with Previous, Next, and Close. Close returns to the chapter list.
 - Resume at the last opened page. Progress is stored locally and pushed to Suwayomi when the server is reachable.
 - Keep a 256 MB automatic cache. **Save** on a title stores that manga for offline use and keeps those files out of the automatic budget.
 

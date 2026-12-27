@@ -7,12 +7,14 @@ import (
 )
 
 type App struct {
-	Store    *Store
-	Settings Settings
-	Progress ProgressStore
-	Library  LibraryCache
-	Client   *Client
-	Session  *Session
+	Store        *Store
+	Settings     Settings
+	Progress     ProgressStore
+	Library      LibraryCache
+	Client       *Client
+	Session      *Session
+	openManga    Manga
+	openChapters []Chapter
 }
 
 type Session struct {
@@ -74,6 +76,21 @@ func (a *App) SaveServer(baseURL, authMode, username, password, name string) err
 		authMode = "none"
 	}
 	id := ServerID(normalized)
+	if authMode == "none" {
+		password = ""
+	} else if password == "" {
+		kept := false
+		for i := range a.Settings.Servers {
+			if a.Settings.Servers[i].ID == id && a.Settings.Servers[i].Password != "" {
+				password = a.Settings.Servers[i].Password
+				kept = true
+				break
+			}
+		}
+		if !kept {
+			return fmt.Errorf("password_required")
+		}
+	}
 	server := Server{
 		ID:       id,
 		Name:     name,
@@ -233,6 +250,8 @@ func (a *App) Chapters(mangaID int, refresh bool) (map[string]any, error) {
 		merged, _ := MergeProgress(record, sorted[i], mangaID)
 		progress[fmt.Sprintf("%d", sorted[i].ID)] = merged
 	}
+	a.openManga = manga
+	a.openChapters = sorted
 	_ = a.Store.SaveProgress(a.Progress)
 	cover, _ := a.FetchCover(mangaID)
 	continueID := 0
@@ -318,17 +337,22 @@ func (a *App) OpenChapter(mangaID, chapterID int, startAtFirst bool) (map[string
 		}
 		index = RetainSavedPage(record, index)
 	}
+	mangaTitle, chapterTitle := a.titlesFor(mangaID, chapterID)
 	a.Session = &Session{
 		MangaID:      mangaID,
 		ChapterID:    chapterID,
 		Pages:        pages,
 		Index:        index,
-		MangaTitle:   "",
-		ChapterTitle: "",
+		MangaTitle:   mangaTitle,
+		ChapterTitle: chapterTitle,
 	}
 	if record != nil {
-		a.Session.MangaTitle = record.MangaTitle
-		a.Session.ChapterTitle = record.ChapterTitle
+		if a.Session.MangaTitle == "" {
+			a.Session.MangaTitle = record.MangaTitle
+		}
+		if a.Session.ChapterTitle == "" {
+			a.Session.ChapterTitle = record.ChapterTitle
+		}
 	}
 	page, err := a.EnsurePage(index)
 	if err != nil {
@@ -339,6 +363,32 @@ func (a *App) OpenChapter(mangaID, chapterID int, startAtFirst bool) (map[string
 	return a.readerState(page), nil
 }
 
+func (a *App) titlesFor(mangaID, chapterID int) (string, string) {
+	mangaTitle := ""
+	chapterTitle := ""
+	if a.openManga.ID == mangaID {
+		mangaTitle = a.openManga.Title
+	}
+	if mangaTitle == "" {
+		for _, manga := range a.Library.Mangas {
+			if manga.ID == mangaID {
+				mangaTitle = manga.Title
+				break
+			}
+		}
+	}
+	for _, chapter := range a.openChapters {
+		if chapter.ID == chapterID {
+			chapterTitle = chapter.Label
+			if chapterTitle == "" {
+				chapterTitle = chapter.Name
+			}
+			break
+		}
+	}
+	return mangaTitle, chapterTitle
+}
+
 func (a *App) readerState(pageFile string) map[string]any {
 	count := 0
 	index := 0
@@ -346,14 +396,26 @@ func (a *App) readerState(pageFile string) map[string]any {
 		count = len(a.Session.Pages)
 		index = a.Session.Index
 	}
+	mangaTitle := ""
+	chapterTitle := ""
+	mangaID := 0
+	chapterID := 0
+	if a.Session != nil {
+		mangaTitle = a.Session.MangaTitle
+		chapterTitle = a.Session.ChapterTitle
+		mangaID = a.Session.MangaID
+		chapterID = a.Session.ChapterID
+	}
 	return map[string]any{
-		"index":      index,
-		"page":       index + 1,
-		"count":      count,
-		"page_file":  pageFile,
-		"direction":  a.Settings.Direction,
-		"manga_id":   a.Session.MangaID,
-		"chapter_id": a.Session.ChapterID,
+		"index":         index,
+		"page":          index + 1,
+		"count":         count,
+		"page_file":     pageFile,
+		"direction":     a.Settings.Direction,
+		"manga_id":      mangaID,
+		"chapter_id":    chapterID,
+		"manga_title":   mangaTitle,
+		"chapter_title": chapterTitle,
 	}
 }
 
@@ -538,7 +600,9 @@ func (a *App) UpdateSettings(direction, sortName, chapterOrder string, unreadOnl
 
 func (a *App) publicSettings() Settings {
 	settings := a.Settings
+	settings.Servers = append([]Server(nil), a.Settings.Servers...)
 	for i := range settings.Servers {
+		settings.Servers[i].HasPassword = settings.Servers[i].Password != ""
 		settings.Servers[i].Password = ""
 		settings.Servers[i].AccessToken = ""
 		settings.Servers[i].RefreshToken = ""

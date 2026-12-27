@@ -13,7 +13,14 @@ cleanup() {
   kill "$mock_pid" "$backend_pid" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
-sleep 0.4
+i=0
+while [ "$i" -lt 40 ]; do
+  if curl -sf http://127.0.0.1:8765/health >/dev/null; then
+    break
+  fi
+  i=$((i + 1))
+  sleep 0.25
+done
 export QML2_IMPORT_PATH="$root/desktop"
 if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
   qmlscene "$root/desktop/preview.qml"
