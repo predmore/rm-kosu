@@ -166,7 +166,7 @@ Rectangle {
             fillSetup()
             send({op: "library", refresh: true})
         }
-        if (data.cover_file && chaptersState.manga) {
+        if (data.cover_file && data.manga_id && chaptersState.manga && chaptersState.manga.id === data.manga_id) {
             var nextChapters = ({})
             for (var chapterKey in chaptersState)
                 nextChapters[chapterKey] = chaptersState[chapterKey]
