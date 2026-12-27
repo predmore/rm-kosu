@@ -217,6 +217,29 @@ func TestLibraryStreamAndProgress(t *testing.T) {
 	}
 }
 
+func TestCloseChapterReturnsChapterList(t *testing.T) {
+	server := mockSuwayomi(t)
+	defer server.Close()
+	store, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := NewApp(store)
+	if err := app.SaveServer(server.URL, "none", "", "", "mock"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.OpenChapter(11, 101, true); err != nil {
+		t.Fatal(err)
+	}
+	reply := app.Handle(`{"op":"close_chapter"}`)
+	if !strings.Contains(reply, `"closed":true`) || !strings.Contains(reply, `"chapters"`) {
+		t.Fatal(reply)
+	}
+	if app.Session != nil {
+		t.Fatal("session should be closed")
+	}
+}
+
 func TestHandleUnknownOp(t *testing.T) {
 	store, _ := OpenStore(t.TempDir())
 	app := NewApp(store)

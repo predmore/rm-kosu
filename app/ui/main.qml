@@ -59,7 +59,7 @@ Rectangle {
         if (data.sections) {
             shelf = data
             snapshot = data
-            if (screen !== "reader" && screen !== "chapters")
+            if (data.closed || (screen !== "reader" && screen !== "chapters"))
                 screen = "library"
         }
         if (data.chapters) {

@@ -88,10 +88,25 @@ func (a *App) dispatch(req Request) (map[string]any, error) {
 		a.recordProgress(req.Index, false)
 		return a.readerState(path), nil
 	case "close_chapter":
+		mangaID := 0
+		if a.Session != nil {
+			mangaID = a.Session.MangaID
+		}
 		if err := a.CloseChapter(); err != nil {
 			return nil, err
 		}
-		return a.Shelf(false)
+		if mangaID != 0 {
+			if chapters, err := a.Chapters(mangaID, false); err == nil {
+				chapters["closed"] = true
+				return chapters, nil
+			}
+		}
+		shelf, err := a.Shelf(false)
+		if err != nil {
+			return nil, err
+		}
+		shelf["closed"] = true
+		return shelf, nil
 	case "settings":
 		category := req.CategoryID
 		if req.ClearCategory {
