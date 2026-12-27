@@ -166,18 +166,43 @@ Rectangle {
             fillSetup()
             send({op: "library", refresh: true})
         }
-        if (data.cover_file && chaptersState.manga)
-            chaptersState.cover_file = data.cover_file
+        if (data.cover_file && chaptersState.manga) {
+            var nextChapters = ({})
+            for (var chapterKey in chaptersState)
+                nextChapters[chapterKey] = chaptersState[chapterKey]
+            nextChapters.cover_file = data.cover_file
+            chaptersState = nextChapters
+        }
         if (data.cover_file && data.manga_id && shelf.sections) {
+            var nextSections = []
             var sections = shelf.sections
             for (var s = 0; s < sections.length; s++) {
-                var mangas = sections[s].mangas || []
+                var section = sections[s]
+                var mangas = section.mangas || []
+                var nextMangas = []
                 for (var m = 0; m < mangas.length; m++) {
-                    if (mangas[m].id === data.manga_id)
-                        mangas[m].cover_file = data.cover_file
+                    var manga = mangas[m]
+                    if (manga.id === data.manga_id) {
+                        var nextManga = ({})
+                        for (var mangaKey in manga)
+                            nextManga[mangaKey] = manga[mangaKey]
+                        nextManga.cover_file = data.cover_file
+                        nextMangas.push(nextManga)
+                    } else {
+                        nextMangas.push(manga)
+                    }
                 }
+                var nextSection = ({})
+                for (var sectionKey in section)
+                    nextSection[sectionKey] = section[sectionKey]
+                nextSection.mangas = nextMangas
+                nextSections.push(nextSection)
             }
-            shelf = shelf
+            var nextShelf = ({})
+            for (var shelfKey in shelf)
+                nextShelf[shelfKey] = shelf[shelfKey]
+            nextShelf.sections = nextSections
+            shelf = nextShelf
         }
     }
 
@@ -185,12 +210,29 @@ Rectangle {
         send({op: "turn", delta: delta})
     }
 
+    function startChapterId() {
+        var chapters = chaptersState.chapters || []
+        var best = null
+        for (var i = 0; i < chapters.length; i++) {
+            var chapter = chapters[i]
+            if (!best) {
+                best = chapter
+                continue
+            }
+            var left = chapter.source_order || 0
+            var right = best.source_order || 0
+            if (left < right || (left === right && chapter.id < best.id))
+                best = chapter
+        }
+        return best ? best.id : 0
+    }
+
     function openContinue() {
         if (!chaptersState.manga)
             return
         var chapterId = chaptersState.continue_id
-        if (!chapterId && chaptersState.chapters && chaptersState.chapters.length)
-            chapterId = chaptersState.chapters[chaptersState.chapters.length - 1].id
+        if (!chapterId)
+            chapterId = startChapterId()
         if (!chapterId)
             return
         readerTitle = chaptersState.manga.title
@@ -1005,6 +1047,9 @@ Rectangle {
                 font.pixelSize: 22
                 color: ink
                 text: root.statusText
+            }
+            MouseArea {
+                anchors.fill: parent
             }
         }
     }
