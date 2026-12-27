@@ -140,6 +140,72 @@ if dist(inset, paper) < 12 and dist(inset, card) > 18 and dist(inset, ink) > 40:
 print("last category chip scrolled fully into view")
 PY
 
+# Refresh while the bar is scrolled must keep the selected end of the row in view.
+import -window "$win" "$shot_dir/scrolled.png"
+xdotool mousemove --window "$win" 605 46 click 1
+sleep 1.6
+import -window "$win" "$shot_dir/after-refresh.png"
+
+python3 - "$shot_dir/before.png" "$shot_dir/scrolled.png" "$shot_dir/after-refresh.png" <<'PY'
+import subprocess
+import sys
+
+def pixel(path, x, y):
+    out = subprocess.check_output(
+        ["convert", path, "-format", f"%[pixel:p{{{x},{y}}}]", "info:"],
+        text=True,
+    ).strip()
+    body = out[out.find("(") + 1 : out.find(")")]
+    return tuple(int(float(p)) for p in body.split(",")[:3])
+
+def dist(a, b):
+    return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+
+ink = (22, 22, 22)
+start_all = pixel(sys.argv[1], 50, 150)
+scrolled_all = pixel(sys.argv[2], 50, 150)
+after_all = pixel(sys.argv[3], 50, 150)
+print("all", start_all, scrolled_all, after_all)
+if dist(start_all, ink) > 30:
+    raise SystemExit(f"library did not start with the All chip: {start_all}")
+if dist(scrolled_all, ink) < 30:
+    raise SystemExit("category bar did not scroll away from All")
+if dist(after_all, ink) < 30:
+    raise SystemExit("refresh snapped the category bar back to the start")
+print("category bar stayed scrolled after refresh")
+PY
+
+# Choosing the last chip must also keep the bar where it was scrolled.
+xdotool mousemove --window "$win" 700 150 click 1
+sleep 1.6
+import -window "$win" "$shot_dir/after-category.png"
+
+python3 - "$shot_dir/after-refresh.png" "$shot_dir/after-category.png" <<'PY'
+import subprocess
+import sys
+
+def pixel(path, x, y):
+    out = subprocess.check_output(
+        ["convert", path, "-format", f"%[pixel:p{{{x},{y}}}]", "info:"],
+        text=True,
+    ).strip()
+    body = out[out.find("(") + 1 : out.find(")")]
+    return tuple(int(float(p)) for p in body.split(",")[:3])
+
+def dist(a, b):
+    return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+
+ink = (22, 22, 22)
+before_all = pixel(sys.argv[1], 50, 150)
+after_all = pixel(sys.argv[2], 50, 150)
+print("category", before_all, after_all)
+if dist(before_all, ink) < 30:
+    raise SystemExit("category bar was already back at All before the chip tap")
+if dist(after_all, ink) < 30:
+    raise SystemExit("choosing a scrolled category snapped the bar back to the start")
+print("category bar stayed scrolled after choosing the last chip")
+PY
+
 if grep -Eiq "is not a type|unavailable|does not exist|ReferenceError|TypeError" "$qml_log"; then
   cat "$qml_log"
   exit 1

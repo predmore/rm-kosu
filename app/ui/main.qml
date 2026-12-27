@@ -178,10 +178,15 @@ Rectangle {
         if (data.settings)
             snapshot = data
         if (data.sections) {
+            var keepCategoryX = categoryBar.contentX
             shelf = data
             snapshot = data
             if (data.closed || (screen !== "reader" && screen !== "chapters"))
                 screen = "library"
+            categoryBar.contentX = keepCategoryX
+            Qt.callLater(function() {
+                categoryBar.contentX = keepCategoryX
+            })
         }
         if (data.chapters && ownsStatus(replyType)) {
             chaptersState = data
@@ -808,7 +813,7 @@ Rectangle {
                     x: pad + 128
                     y: 8
                     width: parent.width - pad * 2 - 128
-                    wrapMode: Text.Wrap
+                    elide: Text.ElideRight
                     font.pixelSize: 28
                     font.bold: true
                     color: ink
