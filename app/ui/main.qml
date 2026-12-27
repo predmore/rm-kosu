@@ -158,6 +158,25 @@ Rectangle {
         authMode = server.auth_mode || "none"
     }
 
+    function hideKeyboard() {
+        urlField.focus = false
+        userField.focus = false
+        passField.focus = false
+        keyboardSink.forceActiveFocus()
+        Qt.inputMethod.hide()
+    }
+
+    function connectServer() {
+        hideKeyboard()
+        send({
+            op: "save_server",
+            base_url: urlField.text,
+            auth_mode: root.authMode,
+            username: userField.text,
+            password: root.authMode === "none" ? "" : passField.text
+        })
+    }
+
     function handleReply(data, replyType) {
         var coverReply = isCoverReply(replyType)
         if (coverReply)
@@ -211,6 +230,8 @@ Rectangle {
             fillSetup()
             setupHold = replyType
         }
+        if (screen !== "setup")
+            hideKeyboard()
         if (data.has_server === true && screen === "setup" && ownsStatus(replyType)) {
             fillSetup()
             send({op: "library", refresh: true})
@@ -308,7 +329,16 @@ Rectangle {
         })
     }
 
+    onScreenChanged: {
+        if (screen !== "setup")
+            hideKeyboard()
+    }
+
     Component.onCompleted: send({op: "hello"})
+
+    Item {
+        id: keyboardSink
+    }
 
     Rectangle {
         id: topBar
@@ -404,6 +434,7 @@ Rectangle {
             screen = "setup"
             setupHold = statusRequest
         } else if (label === "Library") {
+            hideKeyboard()
             screen = "library"
             send({op: "library", refresh: false})
         } else if (label === "Continue") {
@@ -438,6 +469,10 @@ Rectangle {
         anchors.bottom: parent.bottom
         contentHeight: setupCard.height + 56
         clip: true
+        onVisibleChanged: {
+            if (!visible)
+                root.hideKeyboard()
+        }
         Rectangle {
             id: setupCard
             x: Math.max(pad, (root.width - width) / 2)
@@ -477,6 +512,7 @@ Rectangle {
                     placeholderTextColor: mute
                     background: Item {}
                     selectByMouse: true
+                    onAccepted: root.connectServer()
                 }
             }
             Text { font.pixelSize: 20; color: ink; text: "Authentication" }
@@ -507,6 +543,7 @@ Rectangle {
                         MouseArea {
                             anchors.fill: parent
                             onClicked: {
+                                root.hideKeyboard()
                                 root.authMode = modelData.id
                                 if (modelData.id === "none")
                                     passField.text = ""
@@ -539,6 +576,7 @@ Rectangle {
                     placeholderTextColor: mute
                     background: Item {}
                     selectByMouse: true
+                    onAccepted: root.connectServer()
                 }
             }
             Text {
@@ -565,6 +603,7 @@ Rectangle {
                     placeholderTextColor: mute
                     background: Item {}
                     selectByMouse: true
+                    onAccepted: root.connectServer()
                 }
             }
             Text {
@@ -589,13 +628,7 @@ Rectangle {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: send({
-                        op: "save_server",
-                        base_url: urlField.text,
-                        auth_mode: root.authMode,
-                        username: userField.text,
-                        password: root.authMode === "none" ? "" : passField.text
-                    })
+                    onClicked: root.connectServer()
                 }
             }
         }
@@ -936,31 +969,39 @@ Rectangle {
             source: root.fileUrl(reader.page_file)
         }
         MouseArea {
+            id: pageTap
             anchors.fill: parent
             property real pressX: 0
-            onPressed: pressX = mouse.x
+            property bool swiped: false
+            onPressed: {
+                pressX = mouse.x
+                swiped = false
+            }
             onReleased: {
                 var dx = mouse.x - pressX
                 if (Math.abs(dx) > 80) {
+                    swiped = true
                     var ltr = reader.direction === "ltr"
                     if (dx < 0)
                         root.turn(ltr ? 1 : -1)
                     else
                         root.turn(ltr ? -1 : 1)
-                    return
                 }
             }
             onClicked: {
+                if (swiped) {
+                    swiped = false
+                    return
+                }
                 if (root.footerShown) {
                     root.footerShown = false
                     return
                 }
                 var w = root.width
-                var ltr = reader.direction === "ltr"
                 if (mouse.x < w / 3)
-                    root.turn(ltr ? -1 : 1)
+                    root.turn(-1)
                 else if (mouse.x > w * 2 / 3)
-                    root.turn(ltr ? 1 : -1)
+                    root.turn(1)
                 else
                     root.footerShown = true
             }

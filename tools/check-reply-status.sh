@@ -157,9 +157,9 @@ sleep 1.8
 import -window "$win" "$shot_dir/chapters-before-reader.png"
 xdotool mousemove --window "$win" 240 430 click 1
 sleep 1.4
-# Default reading direction is rtl, so the left third turns forward.
+# The right third advances pages.
 for _ in 1 2 3 4; do
-  xdotool mousemove --window "$win" 80 540 click 1
+  xdotool mousemove --window "$win" 730 540 click 1
   sleep 0.7
 done
 sleep 0.4
