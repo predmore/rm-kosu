@@ -26,28 +26,48 @@ A title in more than one category appears in each section.
 
 ## Install on a tablet
 
-Build the AppLoad package on a Linux machine with Go and Qt's `rcc`:
+Install [Vellum](https://vellum.delivery/) first. [reManager](https://remanager.io/guide) can do that when it connects. Then pick the package for the tablet:
+
+- Paper Pro, Paper Pro Move, and Paper Pure: `aarch64`
+- reMarkable 1 and 2: `armv7`
+
+Until Kosu is listed in the Vellum index, download the matching `.apk` from the [latest GitHub Release](https://github.com/predmore/rm-kosu/releases/latest), copy it to the tablet, and install it:
+
+```sh
+vellum add --allow-untrusted rm-kosu-0.1.0-r0.aarch64.apk
+```
+
+Use the `armv7` file on reMarkable 1 or 2. Reload AppLoad, then open **Kosu**. After a person submits the release `VELBUILD` to [vellum-dev/vellum](https://github.com/vellum-dev/vellum) and the maintainers publish it, the same app installs with `vellum add rm-kosu` or from reManager.
+
+A manual AppLoad install still works. Download `rm-kosu-aarch64.tar.gz` or `rm-kosu-armv7.tar.gz`, extract it, and copy the `kosu` directory to `/home/root/xovi/exthome/appload/`.
+
+To build and copy from a Linux machine with Go and Qt's `rcc`:
 
 ```sh
 ./tools/build.sh
-```
-
-That writes:
-
-- `dist/kosu/` with the aarch64 backend, for Paper Pro, Paper Pro Move, and Paper Pure
-- `dist/rm-kosu-aarch64.tar.gz`
-- `dist/kosu-arm/` with the 32-bit ARM backend, for reMarkable 1 and 2
-- `dist/rm-kosu-arm.tar.gz`
-
-Copy the matching directory to the tablet:
-
-```sh
 ./tools/install.sh root@10.11.99.1 aarch64
 ```
 
-Use `arm` as the second argument on reMarkable 1 or 2. The files land in `/home/root/xovi/exthome/appload/kosu/`. Reload AppLoad, then open **Kosu**.
+Use `armv7` as the second argument on reMarkable 1 or 2. The files land in `/home/root/xovi/exthome/appload/kosu/`. Reload AppLoad, then open **Kosu**.
 
 xovi is tethered: after a reboot, start xovi again before AppLoad will show the app.
+
+## Cut a release
+
+1. Set `VERSION` to the new `MAJOR.MINOR.PATCH`.
+2. Merge that change to `main`.
+3. Tag that commit and push the tag:
+
+```sh
+git checkout main
+git pull origin main
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The tag must be `v` plus the `VERSION` file, and the tagged commit must already be on `main`. GitHub Actions then tests, builds the AppLoad tarballs and Vellum `.apk` files, and publishes a GitHub Release. Do not create the tag from a feature branch.
+
+The first release tag is `v0.1.0`.
 
 ## First run
 
@@ -86,7 +106,8 @@ cmd/kosu-backend     AppLoad socket backend, or --http for preview
 internal/kosu        Suwayomi client, library, cache, progress
 internal/appload     SOCK_SEQPACKET message framing
 desktop/             qmlscene preview and AppLoad stub
-tools/               build, preview, mock server, tablet copy
+packaging/           Vellum VELBUILD template and apk scripts
+tools/               build, preview, mock server, tablet copy, apk packaging
 ```
 
 ## License

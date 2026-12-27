@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "Reload AppLoad, then open Kosu."
