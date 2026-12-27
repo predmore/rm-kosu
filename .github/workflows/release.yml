@@ -1,0 +1,72 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: Check tag, version, and main
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          tag=${GITHUB_REF_NAME}
+          if [ "$tag" != "v${version}" ]; then
+            echo "tag $tag does not match VERSION $version" >&2
+            exit 1
+          fi
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "tag $tag is not on origin/main" >&2
+            exit 1
+          fi
+      - name: Go tests
+        run: go test ./...
+      - name: Build release packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qtbase5-dev-tools
+          ./tools/fetch-apk-static.sh /tmp/apk-extract/sbin/apk.static
+          ./tools/build.sh
+          APK=/tmp/apk-extract/sbin/apk.static ./tools/verify-release.sh
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          gh release create "$GITHUB_REF_NAME" \
+            --title "Kosu ${version}" \
+            --notes "$(cat <<EOF
+Kosu ${version} for Remarkable tablets.
+
+Vellum packages:
+- Paper Pro, Paper Pro Move, Paper Pure: rm-kosu-${version}-r0.aarch64.apk
+- reMarkable 1 and 2: rm-kosu-${version}-r0.armv7.apk
+
+AppLoad archives:
+- rm-kosu-aarch64.tar.gz
+- rm-kosu-armv7.tar.gz
+
+Direct Vellum install, after copying the matching apk to the tablet:
+vellum add --allow-untrusted rm-kosu-${version}-r0.<arch>.apk
+
+Catalog install with vellum add rm-kosu or reManager needs a person to submit the release VELBUILD to vellum-dev/vellum after this release exists.
+EOF
+)" \
+            dist/rm-kosu-aarch64.tar.gz \
+            dist/rm-kosu-armv7.tar.gz \
+            "dist/rm-kosu-${version}-r0.aarch64.apk" \
+            "dist/rm-kosu-${version}-r0.armv7.apk" \
+            dist/VELBUILD \
+            dist/SHA256SUMS

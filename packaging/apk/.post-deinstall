@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ "$VELLUM_PURGE" = "1" ]; then
+  rm -rf /home/root/.local/share/rm-kosu
+fi
+echo "Reload AppLoad so Kosu disappears from the launcher."

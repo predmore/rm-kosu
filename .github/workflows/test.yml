@@ -15,8 +15,10 @@ jobs:
           go-version: "1.22"
       - name: Go tests
         run: go test ./...
-      - name: Build AppLoad packages
+      - name: Build and verify release packages
         run: |
           sudo apt-get update
           sudo apt-get install -y qtbase5-dev-tools
+          ./tools/fetch-apk-static.sh /tmp/apk-extract/sbin/apk.static
           ./tools/build.sh
+          APK=/tmp/apk-extract/sbin/apk.static ./tools/verify-release.sh

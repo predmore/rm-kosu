@@ -1,0 +1,59 @@
+maintainer="predmore <13223390+predmore@users.noreply.github.com>"
+pkgname=rm-kosu
+pkgver=@VERSION@
+pkgrel=0
+upstream_author="predmore"
+category="apps"
+pkgdesc="Suwayomi manga reader for Remarkable tablets"
+url="https://github.com/predmore/rm-kosu"
+arch="aarch64 armv7"
+license="MIT"
+depends="appload"
+readmeurl="https://raw.githubusercontent.com/predmore/rm-kosu/v$pkgver/README.md"
+source="
+https://github.com/predmore/rm-kosu/releases/download/v$pkgver/rm-kosu-aarch64.tar.gz
+https://github.com/predmore/rm-kosu/releases/download/v$pkgver/rm-kosu-armv7.tar.gz
+LICENSE::https://raw.githubusercontent.com/predmore/rm-kosu/v$pkgver/LICENSE
+"
+options="!check !fhs !strip"
+
+unpack() {
+	case "$CARCH" in
+		aarch64) tar -xzf "$srcdir"/rm-kosu-aarch64.tar.gz -C "$srcdir" ;;
+		armv7) tar -xzf "$srcdir"/rm-kosu-armv7.tar.gz -C "$srcdir" ;;
+		*)
+			echo "Invalid CARCH: $CARCH"
+			exit 1
+			;;
+	esac
+}
+
+package() {
+	install -d "$pkgdir"/home/root/xovi/exthome/appload
+	cp -r "$srcdir"/kosu "$pkgdir"/home/root/xovi/exthome/appload/kosu
+	install -Dm644 "$srcdir"/LICENSE \
+		"$pkgdir"/home/root/.vellum/licenses/$pkgname/LICENSE
+}
+
+postinstall() {
+	echo "Reload AppLoad, then open Kosu."
+}
+
+postupgrade() {
+	postinstall
+}
+
+postdeinstall() {
+	if [ "$VELLUM_PURGE" = "1" ]; then
+		rm -rf /home/root/.local/share/rm-kosu
+	fi
+}
+
+sha512sums='
+@SHA512_AARCH64@
+rm-kosu-aarch64.tar.gz
+@SHA512_ARMV7@
+rm-kosu-armv7.tar.gz
+@SHA512_LICENSE@
+LICENSE
+'
