@@ -14,7 +14,14 @@ cleanup() {
   kill "$mock_pid" "$backend_pid" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
-sleep 0.5
+i=0
+while [ "$i" -lt 40 ]; do
+  if curl -sf http://127.0.0.1:8765/health >/dev/null; then
+    break
+  fi
+  i=$((i + 1))
+  sleep 0.25
+done
 curl -sf http://127.0.0.1:8765/health >/dev/null
 curl -sf -X POST http://127.0.0.1:8765/rpc -d '{"op":"save_server","base_url":"http://127.0.0.1:4567","auth_mode":"none"}' | grep -q '"ok":true'
 export QML2_IMPORT_PATH="$root/desktop"

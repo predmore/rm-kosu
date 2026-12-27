@@ -5,12 +5,20 @@ import net.asivery.AppLoad 1.0
 Rectangle {
     id: root
     anchors.fill: parent
-    color: "#f4f1ea"
+    color: paper
 
     signal close
     function unloading() {
         endpoint.terminate()
     }
+
+    readonly property color paper: "#f7f4ee"
+    readonly property color ink: "#161616"
+    readonly property color mute: "#5c574e"
+    readonly property color line: "#d8d2c6"
+    readonly property color card: "#fffdf8"
+    readonly property int tap: 68
+    readonly property int pad: 28
 
     property string screen: "setup"
     property var snapshot: ({})
@@ -21,6 +29,12 @@ Rectangle {
     property bool footerShown: false
     property int requestType: 1
     property string authMode: "none"
+    property bool busy: false
+    property string readerTitle: ""
+
+    readonly property int shelfCols: Math.max(2, Math.floor((width - pad * 2 + 18) / 210))
+    readonly property int shelfGap: 18
+    readonly property int shelfCell: Math.floor((width - pad * 2 - shelfGap * (shelfCols - 1)) / shelfCols)
 
     AppLoad {
         id: endpoint
@@ -30,7 +44,8 @@ Rectangle {
             try {
                 data = JSON.parse(contents)
             } catch (e) {
-                root.statusText = "Bad reply from Kosu"
+                root.busy = false
+                root.statusText = "Kosu sent a reply this app could not read."
                 return
             }
             root.handleReply(data)
@@ -39,6 +54,8 @@ Rectangle {
 
     function send(payload) {
         requestType += 1
+        if (payload.op !== "cover")
+            busy = true
         endpoint.sendMessage(requestType, JSON.stringify(payload))
     }
 
@@ -50,12 +67,75 @@ Rectangle {
         return "file://" + path
     }
 
+    function friendlyError(code) {
+        if (code === "invalid_url")
+            return "Enter a full address, such as http://192.168.1.20:4567."
+        if (code === "network")
+            return "Could not reach the Suwayomi server."
+        if (code === "no_server")
+            return "Connect to a Suwayomi server first."
+        if (code === "unauthorized" || code === "auth")
+            return "The server rejected that username or password."
+        if (code === "before_start")
+            return "This is the first page."
+        if (code === "no_session")
+            return "Open a chapter first."
+        if (!code)
+            return "The request failed."
+        return code.replace(/_/g, " ")
+    }
+
+    function sortLabel() {
+        var sort = (shelf.settings && shelf.settings.sort) || "title"
+        if (sort === "title_desc")
+            return "Sort: Z-A"
+        if (sort === "unread")
+            return "Sort: Unread"
+        if (sort === "last_read")
+            return "Sort: Recent"
+        return "Sort: Title"
+    }
+
+    function unreadOn() {
+        return !!(shelf.settings && shelf.settings.unread_only)
+    }
+
+    function categoryId() {
+        if (shelf.settings && shelf.settings.category_id !== undefined && shelf.settings.category_id !== null)
+            return shelf.settings.category_id
+        return null
+    }
+
+    function fillSetup() {
+        var settings = (shelf.settings || snapshot.settings || {})
+        var servers = settings.servers || []
+        var activeId = settings.active_id
+        var server = null
+        for (var i = 0; i < servers.length; i++) {
+            if (!activeId || servers[i].id === activeId)
+                server = servers[i]
+        }
+        if (!server)
+            return
+        urlField.text = server.base_url || ""
+        userField.text = server.username || ""
+        authMode = server.auth_mode || "none"
+    }
+
     function handleReply(data) {
+        busy = false
         if (!data.ok) {
-            statusText = data.error || "Request failed"
+            statusText = friendlyError(data.error)
             return
         }
-        statusText = ""
+        if (data.saved) {
+            statusText = "Saved for offline reading."
+            return
+        }
+        if (!data.cover_file || data.sections || data.chapters || data.page_file)
+            statusText = ""
+        if (data.settings)
+            snapshot = data
         if (data.sections) {
             shelf = data
             snapshot = data
@@ -70,62 +150,133 @@ Rectangle {
             if (data.finished) {
                 statusText = "End of chapter"
             } else {
+                var keepFooter = screen === "reader" && footerShown
                 reader = data
                 screen = "reader"
+                footerShown = keepFooter
             }
         }
-        if (data.has_server === false)
+        if (data.has_server === false) {
             screen = "setup"
-        if (data.has_server === true && screen === "setup")
+            fillSetup()
+        }
+        if (data.has_server === true && screen === "setup") {
+            fillSetup()
             send({op: "library", refresh: true})
+        }
         if (data.cover_file && chaptersState.manga)
             chaptersState.cover_file = data.cover_file
+        if (data.cover_file && data.manga_id && shelf.sections) {
+            var sections = shelf.sections
+            for (var s = 0; s < sections.length; s++) {
+                var mangas = sections[s].mangas || []
+                for (var m = 0; m < mangas.length; m++) {
+                    if (mangas[m].id === data.manga_id)
+                        mangas[m].cover_file = data.cover_file
+                }
+            }
+            shelf = shelf
+        }
     }
 
     function turn(delta) {
         send({op: "turn", delta: delta})
     }
 
+    function openContinue() {
+        if (!chaptersState.manga)
+            return
+        var chapterId = chaptersState.continue_id
+        if (!chapterId && chaptersState.chapters && chaptersState.chapters.length)
+            chapterId = chaptersState.chapters[chaptersState.chapters.length - 1].id
+        if (!chapterId)
+            return
+        readerTitle = chaptersState.manga.title
+        send({op: "open", manga_id: chaptersState.manga.id, chapter_id: chapterId, start_at_first: false})
+    }
+
+    function applySettings(sort, unreadOnly, category, clearCategory) {
+        send({
+            op: "settings",
+            sort: sort,
+            unread_only: unreadOnly,
+            direction: shelf.settings ? shelf.settings.direction : "rtl",
+            chapter_order: shelf.settings ? shelf.settings.chapter_order : "desc",
+            category_id: category,
+            clear_category: clearCategory
+        })
+    }
+
     Component.onCompleted: send({op: "hello"})
 
     Rectangle {
         id: topBar
-        visible: root.screen !== "reader" || root.footerShown
+        visible: root.screen !== "reader"
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: 88
-        color: "#111111"
+        height: 92
+        color: paper
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 2
+            color: line
+        }
         Text {
+            id: titleText
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 24
-            color: "white"
-            font.pixelSize: 32
-            text: root.screen === "library" ? "Kosu" : (root.screen === "chapters" ? (chaptersState.manga ? chaptersState.manga.title : "Chapters") : (root.screen === "reader" ? ((reader.page || 0) + " / " + (reader.count || 0)) : "Kosu"))
+            anchors.leftMargin: pad
+            anchors.right: toolbar.left
+            anchors.rightMargin: 16
+            elide: Text.ElideRight
+            color: ink
+            font.pixelSize: 34
+            font.bold: true
+            text: {
+                if (root.screen === "library")
+                    return "Kosu"
+                if (root.screen === "chapters")
+                    return chaptersState.manga ? chaptersState.manga.title : "Chapters"
+                if (root.screen === "setup" && shelf.sections)
+                    return "Setup"
+                return "Kosu"
+            }
         }
         Row {
+            id: toolbar
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
-            anchors.rightMargin: 16
-            spacing: 12
+            anchors.rightMargin: 18
+            spacing: 10
             Repeater {
                 model: {
                     if (root.screen === "library")
-                        return ["Refresh", "Sort", "Unread", "Setup"]
+                        return [root.sortLabel(), root.unreadOn() ? "Unread on" : "Unread", "Refresh", "Setup"]
                     if (root.screen === "chapters")
                         return ["Continue", "Save", "Library"]
-                    if (root.screen === "reader")
-                        return ["Close"]
+                    if (root.screen === "setup" && shelf.sections)
+                        return ["Library"]
                     return []
                 }
                 Rectangle {
-                    width: 140
-                    height: 56
-                    color: "#f4f1ea"
+                    width: Math.max(118, label.implicitWidth + 28)
+                    height: 64
+                    radius: 4
+                    color: {
+                        if (modelData === "Unread on")
+                            return ink
+                        return card
+                    }
+                    border.width: 2
+                    border.color: ink
                     Text {
+                        id: label
                         anchors.centerIn: parent
-                        font.pixelSize: 22
+                        color: modelData === "Unread on" ? paper : ink
+                        font.pixelSize: 20
                         text: modelData
                     }
                     MouseArea {
@@ -138,167 +289,363 @@ Rectangle {
     }
 
     function onToolbar(label) {
-        if (label === "Refresh")
-            send({op: "library", refresh: true})
-        else if (label === "Sort") {
+        if (label.indexOf("Sort:") === 0) {
             var order = ["title", "title_desc", "unread", "last_read"]
             var current = (shelf.settings && shelf.settings.sort) || "title"
             var next = order[(order.indexOf(current) + 1) % order.length]
-            send({op: "settings", sort: next, unread_only: shelf.settings ? shelf.settings.unread_only : false, direction: shelf.settings ? shelf.settings.direction : "rtl", chapter_order: shelf.settings ? shelf.settings.chapter_order : "desc"})
-        } else if (label === "Unread") {
-            var unread = !(shelf.settings && shelf.settings.unread_only)
-            send({op: "settings", sort: shelf.settings ? shelf.settings.sort : "title", unread_only: unread, direction: shelf.settings ? shelf.settings.direction : "rtl", chapter_order: shelf.settings ? shelf.settings.chapter_order : "desc"})
-        } else if (label === "Setup")
+            applySettings(next, unreadOn(), categoryId(), false)
+        } else if (label === "Unread" || label === "Unread on") {
+            applySettings((shelf.settings && shelf.settings.sort) || "title", !unreadOn(), categoryId(), false)
+        } else if (label === "Refresh") {
+            send({op: "library", refresh: true})
+        } else if (label === "Setup") {
+            fillSetup()
             screen = "setup"
-        else if (label === "Library") {
+        } else if (label === "Library") {
             screen = "library"
             send({op: "library", refresh: false})
-        } else if (label === "Continue" && chaptersState.continue_id)
-            send({op: "open", manga_id: chaptersState.manga.id, chapter_id: chaptersState.continue_id, start_at_first: false})
-        else if (label === "Save" && chaptersState.manga)
+        } else if (label === "Continue") {
+            openContinue()
+        } else if (label === "Save" && chaptersState.manga) {
             send({op: "save_offline", manga_id: chaptersState.manga.id})
-        else if (label === "Close")
-            send({op: "close_chapter"})
+        }
     }
 
     Text {
+        id: statusLine
         anchors.top: topBar.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: 8
-        visible: statusText !== "" && root.screen !== "reader"
-        font.pixelSize: 22
-        color: "#8a1c1c"
-        text: statusText
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: pad
+        anchors.rightMargin: pad
+        anchors.topMargin: 10
+        visible: root.screen !== "reader" && (statusText !== "" || busy)
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
+        font.pixelSize: 20
+        color: statusText === "Saved for offline reading." || statusText === "End of chapter" ? mute : "#8a1c1c"
+        text: busy && statusText === "" ? "Loading…" : statusText
     }
 
     // Setup
-    Column {
+    Flickable {
         visible: root.screen === "setup"
-        anchors.centerIn: parent
-        spacing: 16
-        width: Math.min(parent.width - 80, 720)
-        Text { font.pixelSize: 36; text: "Suwayomi server" }
-        TextField {
-            id: urlField
-            width: parent.width
-            font.pixelSize: 24
-            placeholderText: "http://192.168.1.20:4567"
-        }
-        TextField {
-            id: userField
-            width: parent.width
-            font.pixelSize: 24
-            placeholderText: "Username"
-        }
-        TextField {
-            id: passField
-            width: parent.width
-            font.pixelSize: 24
-            echoMode: TextInput.Password
-            placeholderText: "Password"
-        }
-        Row {
-            spacing: 12
-            Repeater {
-                model: ["none", "basic_auth", "ui_login", "simple_login"]
-                Rectangle {
-                    width: 160
-                    height: 52
-                    color: root.authMode === modelData ? "#111111" : "#ffffff"
-                    border.color: "#111111"
-                    Text {
-                        anchors.centerIn: parent
-                        color: root.authMode === modelData ? "white" : "black"
-                        font.pixelSize: 18
-                        text: modelData
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.authMode = modelData
+        anchors.top: statusLine.visible ? statusLine.bottom : topBar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        contentHeight: setupCard.height + 56
+        clip: true
+        Rectangle {
+            id: setupCard
+            x: Math.max(pad, (root.width - width) / 2)
+            y: Math.max(28, Math.round((root.height - topBar.height - height) / 2) - 20)
+            width: Math.min(root.width - pad * 2, 680)
+            height: setupColumn.height + 40
+            color: card
+            border.width: 2
+            border.color: ink
+        Column {
+            id: setupColumn
+            x: 20
+            y: 20
+            width: setupCard.width - 40
+            spacing: 14
+            Text {
+                width: parent.width
+                wrapMode: Text.Wrap
+                font.pixelSize: 22
+                color: mute
+                text: "Connect to your Suwayomi server to load the library."
+            }
+            Text { font.pixelSize: 20; color: ink; text: "Server address" }
+            Rectangle {
+                width: parent.width
+                height: tap
+                color: card
+                border.width: 2
+                border.color: ink
+                TextField {
+                    id: urlField
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    font.pixelSize: 24
+                    color: ink
+                    placeholderText: "http://192.168.1.20:4567"
+                    background: Item {}
+                    selectByMouse: true
+                }
+            }
+            Text { font.pixelSize: 20; color: ink; text: "Authentication" }
+            Grid {
+                width: parent.width
+                columns: 2
+                spacing: 10
+                Repeater {
+                    model: [
+                        {id: "none", label: "None"},
+                        {id: "basic_auth", label: "Basic"},
+                        {id: "ui_login", label: "UI login"},
+                        {id: "simple_login", label: "Simple login"}
+                    ]
+                    Rectangle {
+                        width: (setupColumn.width - 10) / 2
+                        height: 60
+                        radius: 4
+                        color: root.authMode === modelData.id ? ink : card
+                        border.width: 2
+                        border.color: ink
+                        Text {
+                            anchors.centerIn: parent
+                            color: root.authMode === modelData.id ? paper : ink
+                            font.pixelSize: 22
+                            text: modelData.label
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                root.authMode = modelData.id
+                                root.statusText = ""
+                            }
+                        }
                     }
                 }
             }
-        }
-        Rectangle {
-            width: parent.width
-            height: 64
-            color: "#111111"
-            Text { anchors.centerIn: parent; color: "white"; font.pixelSize: 26; text: "Connect" }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: send({
-                    op: "save_server",
-                    base_url: urlField.text,
-                    auth_mode: root.authMode,
-                    username: userField.text,
-                    password: passField.text
-                })
+            Text {
+                visible: root.authMode !== "none"
+                font.pixelSize: 20
+                color: ink
+                text: "Username"
             }
+            Rectangle {
+                visible: root.authMode !== "none"
+                width: parent.width
+                height: tap
+                color: card
+                border.width: 2
+                border.color: ink
+                TextField {
+                    id: userField
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    font.pixelSize: 24
+                    color: ink
+                    placeholderText: "Username"
+                    background: Item {}
+                    selectByMouse: true
+                }
+            }
+            Text {
+                visible: root.authMode !== "none"
+                font.pixelSize: 20
+                color: ink
+                text: "Password"
+            }
+            Rectangle {
+                visible: root.authMode !== "none"
+                width: parent.width
+                height: tap
+                color: card
+                border.width: 2
+                border.color: ink
+                TextField {
+                    id: passField
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    font.pixelSize: 24
+                    color: ink
+                    echoMode: TextInput.Password
+                    placeholderText: "Password"
+                    background: Item {}
+                    selectByMouse: true
+                }
+            }
+            Rectangle {
+                width: parent.width
+                height: 72
+                radius: 4
+                color: ink
+                Text {
+                    anchors.centerIn: parent
+                    color: paper
+                    font.pixelSize: 26
+                    font.bold: true
+                    text: "Connect"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: send({
+                        op: "save_server",
+                        base_url: urlField.text,
+                        auth_mode: root.authMode,
+                        username: userField.text,
+                        password: passField.text
+                    })
+                }
+            }
+        }
         }
     }
 
     // Library
-    Flickable {
+    Item {
+        id: libraryPane
         visible: root.screen === "library"
-        anchors.top: topBar.bottom
+        anchors.top: statusLine.visible ? statusLine.bottom : topBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        contentHeight: shelfColumn.height + 40
+        clip: true
+        Flickable {
+            id: categoryBar
+            anchors.top: parent.top
+            anchors.topMargin: 12
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 68
+            contentWidth: categoryRow.width
+            flickableDirection: Flickable.HorizontalFlick
+            clip: true
+            Row {
+                id: categoryRow
+                x: pad
+                spacing: 10
+                Repeater {
+                    model: {
+                        var items = [{id: null, name: "All"}]
+                        var cats = shelf.categories || []
+                        for (var i = 0; i < cats.length; i++)
+                            items.push({id: cats[i].id, name: cats[i].name})
+                        return items
+                    }
+                    Rectangle {
+                        width: Math.max(96, catLabel.implicitWidth + 28)
+                        height: 64
+                        radius: 4
+                        readonly property bool chosen: {
+                            var selected = root.categoryId()
+                            if (modelData.id === null)
+                                return selected === null
+                            return selected === modelData.id
+                        }
+                        color: chosen ? ink : card
+                        border.width: 2
+                        border.color: ink
+                        Text {
+                            id: catLabel
+                            anchors.centerIn: parent
+                            color: chosen ? paper : ink
+                            font.pixelSize: 20
+                            text: modelData.name
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                if (modelData.id === null)
+                                    root.applySettings((shelf.settings && shelf.settings.sort) || "title", root.unreadOn(), null, true)
+                                else
+                                    root.applySettings((shelf.settings && shelf.settings.sort) || "title", root.unreadOn(), modelData.id, false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    Flickable {
+        id: libraryView
+        anchors.top: categoryBar.bottom
+        anchors.topMargin: 8
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        contentHeight: shelfColumn.height + 36
         clip: true
         Column {
             id: shelfColumn
             width: parent.width
-            spacing: 18
+            spacing: 22
+            Item { width: 1; height: 4 }
+            Text {
+                visible: !(shelf.sections && shelf.sections.length)
+                width: parent.width - pad * 2
+                x: pad
+                wrapMode: Text.Wrap
+                font.pixelSize: 24
+                color: mute
+                text: root.unreadOn() ? "No unread titles in this view." : "No titles in this library yet."
+            }
             Repeater {
                 model: shelf.sections || []
                 Column {
                     width: shelfColumn.width
-                    spacing: 10
+                    spacing: 12
                     Text {
-                        x: 24
-                        font.pixelSize: 28
+                        x: pad
+                        font.pixelSize: 26
                         font.bold: true
+                        color: ink
                         text: modelData.title
                     }
                     Grid {
-                        x: 24
-                        columns: Math.max(2, Math.floor((root.width - 48) / 220))
-                        spacing: 16
+                        x: pad
+                        columns: root.shelfCols
+                        columnSpacing: root.shelfGap
+                        rowSpacing: 20
                         Repeater {
                             model: modelData.mangas
-                            Rectangle {
-                                width: 200
-                                height: 300
-                                color: "#ffffff"
-                                border.color: "#222222"
-                                Image {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
-                                    anchors.margins: 6
-                                    height: 230
-                                    fillMode: Image.PreserveAspectFit
-                                    cache: false
-                                    source: root.fileUrl(modelData.cover_file)
-                                    visible: !!modelData.cover_file
+                            Item {
+                                width: root.shelfCell
+                                height: coverBox.height + 58
+                                Rectangle {
+                                    id: coverBox
+                                    width: parent.width
+                                    height: Math.round(parent.width * 1.42)
+                                    color: card
+                                    border.width: 2
+                                    border.color: ink
+                                    clip: true
+                                    Image {
+                                        anchors.fill: parent
+                                        anchors.margins: 2
+                                        fillMode: Image.PreserveAspectCrop
+                                        cache: false
+                                        source: root.fileUrl(modelData.cover_file)
+                                        visible: !!modelData.cover_file
+                                    }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        visible: !modelData.cover_file
+                                        font.pixelSize: 56
+                                        color: ink
+                                        text: modelData.letter || "?"
+                                    }
+                                    Rectangle {
+                                        visible: modelData.unread > 0
+                                        anchors.top: parent.top
+                                        anchors.right: parent.right
+                                        anchors.margins: 8
+                                        width: unreadBadge.implicitWidth + 16
+                                        height: 32
+                                        color: ink
+                                        Text {
+                                            id: unreadBadge
+                                            anchors.centerIn: parent
+                                            color: paper
+                                            font.pixelSize: 18
+                                            text: modelData.unread
+                                        }
+                                    }
                                 }
                                 Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    anchors.top: parent.top
-                                    anchors.topMargin: 80
-                                    visible: !modelData.cover_file
-                                    font.pixelSize: 64
-                                    text: modelData.letter || "?"
-                                }
-                                Text {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    anchors.margins: 8
-                                    height: 52
+                                    anchors.top: coverBox.bottom
+                                    anchors.topMargin: 8
+                                    width: parent.width
+                                    height: 48
                                     wrapMode: Text.Wrap
-                                    font.pixelSize: 18
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 2
+                                    font.pixelSize: 20
+                                    color: ink
                                     text: modelData.title
                                 }
                                 MouseArea {
@@ -316,50 +663,139 @@ Rectangle {
             }
         }
     }
+    }
 
     // Chapters
     Flickable {
         visible: root.screen === "chapters"
-        anchors.top: topBar.bottom
+        anchors.top: statusLine.visible ? statusLine.bottom : topBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        contentHeight: chapterColumn.height + 40
+        contentHeight: chapterColumn.height + 36
         clip: true
         Column {
             id: chapterColumn
             width: parent.width
-            spacing: 8
+            spacing: 0
+            Item { width: 1; height: 18 }
+            Item {
+                width: parent.width
+                height: 168
+                Rectangle {
+                    x: pad
+                    y: 0
+                    width: 108
+                    height: 152
+                    color: card
+                    border.width: 2
+                    border.color: ink
+                    clip: true
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        fillMode: Image.PreserveAspectCrop
+                        cache: false
+                        source: root.fileUrl(chaptersState.cover_file)
+                        visible: !!chaptersState.cover_file
+                    }
+                }
+                Text {
+                    x: pad + 128
+                    y: 8
+                    width: parent.width - pad * 2 - 128
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 28
+                    font.bold: true
+                    color: ink
+                    text: chaptersState.manga ? chaptersState.manga.title : ""
+                }
+                Text {
+                    x: pad + 128
+                    y: 52
+                    width: parent.width - pad * 2 - 128
+                    font.pixelSize: 20
+                    color: mute
+                    text: chaptersState.manga ? (chaptersState.manga.author || "") : ""
+                }
+                Text {
+                    x: pad + 128
+                    y: 84
+                    width: parent.width - pad * 2 - 128
+                    font.pixelSize: 20
+                    color: mute
+                    text: {
+                        var chapters = chaptersState.chapters || []
+                        var n = chapters.length
+                        var unread = 0
+                        for (var i = 0; i < chapters.length; i++) {
+                            if (chapters[i].badge !== "read")
+                                unread += 1
+                        }
+                        return n + (n === 1 ? " chapter" : " chapters") + (unread ? ("  ·  " + unread + " unread") : "")
+                    }
+                }
+            }
+            Text {
+                visible: !(chaptersState.chapters && chaptersState.chapters.length)
+                x: pad
+                width: parent.width - pad * 2
+                font.pixelSize: 24
+                color: mute
+                text: "No chapters for this title."
+            }
             Repeater {
                 model: chaptersState.chapters || []
                 Rectangle {
-                    width: chapterColumn.width - 32
-                    x: 16
-                    height: 72
-                    color: modelData.badge === "read" ? "#e4e0d6" : "#ffffff"
-                    border.color: "#222222"
+                    width: chapterColumn.width
+                    height: 84
+                    color: modelData.badge === "read" ? "#efeae0" : paper
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 1
+                        color: line
+                    }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
-                        anchors.leftMargin: 16
+                        anchors.leftMargin: pad
+                        anchors.right: badge.left
+                        anchors.rightMargin: 16
+                        elide: Text.ElideRight
                         font.pixelSize: 24
+                        color: ink
                         text: modelData.label
                     }
                     Text {
+                        id: badge
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.right: parent.right
-                        anchors.rightMargin: 16
+                        anchors.rightMargin: pad
                         font.pixelSize: 20
-                        text: modelData.badge === "read" ? "Read" : (modelData.badge === "started" ? ("Page " + (modelData.resume_index + 1)) : "")
+                        color: mute
+                        text: {
+                            if (modelData.badge === "read")
+                                return "Read"
+                            if (modelData.badge === "started")
+                                return "Page " + (modelData.resume_index + 1)
+                            if (modelData.page_count)
+                                return modelData.page_count + " pages"
+                            return ""
+                        }
                     }
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: send({
-                            op: "open",
-                            manga_id: chaptersState.manga.id,
-                            chapter_id: modelData.id,
-                            start_at_first: modelData.badge !== "started"
-                        })
+                        onClicked: {
+                            root.readerTitle = modelData.label
+                            send({
+                                op: "open",
+                                manga_id: chaptersState.manga.id,
+                                chapter_id: modelData.id,
+                                start_at_first: modelData.badge !== "started"
+                            })
+                        }
                     }
                 }
             }
@@ -370,9 +806,15 @@ Rectangle {
     Item {
         visible: root.screen === "reader"
         anchors.fill: parent
+        Rectangle {
+            anchors.fill: parent
+            color: paper
+        }
         Image {
             id: pageImage
             anchors.fill: parent
+            anchors.topMargin: root.footerShown ? 92 : 0
+            anchors.bottomMargin: root.footerShown ? 120 : 0
             fillMode: Image.PreserveAspectFit
             cache: false
             asynchronous: false
@@ -412,15 +854,127 @@ Rectangle {
             visible: root.footerShown
             anchors.left: parent.left
             anchors.right: parent.right
+            anchors.top: parent.top
+            height: 92
+            color: paper
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 2
+                color: line
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: pad
+                anchors.right: closeButton.left
+                anchors.rightMargin: 16
+                elide: Text.ElideRight
+                color: ink
+                font.pixelSize: 26
+                font.bold: true
+                text: {
+                    var chapter = reader.chapter_title || readerTitle
+                    var manga = reader.manga_title || (chaptersState.manga ? chaptersState.manga.title : "")
+                    if (chapter && manga && chapter !== manga)
+                        return manga + "  ·  " + chapter
+                    return chapter || manga || "Chapter"
+                }
+            }
+            Rectangle {
+                id: closeButton
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                anchors.rightMargin: 18
+                width: 132
+                height: 64
+                radius: 4
+                color: ink
+                Text {
+                    anchors.centerIn: parent
+                    color: paper
+                    font.pixelSize: 22
+                    text: "Close"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: send({op: "close_chapter"})
+                }
+            }
+        }
+        Rectangle {
+            visible: root.footerShown
+            anchors.left: parent.left
+            anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: 120
-            color: "#111111"
+            color: paper
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: 2
+                color: line
+            }
+            Rectangle {
+                id: prevButton
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: pad
+                width: 148
+                height: 64
+                radius: 4
+                color: (reader.page || 0) > 1 ? card : "#efeae0"
+                border.width: 2
+                border.color: (reader.page || 0) > 1 ? ink : line
+                Text {
+                    anchors.centerIn: parent
+                    color: (reader.page || 0) > 1 ? ink : mute
+                    font.pixelSize: 22
+                    text: "Previous"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: (reader.page || 0) > 1
+                    onClicked: root.turn(-1)
+                }
+            }
             Text {
                 anchors.centerIn: parent
-                color: "white"
-                font.pixelSize: 32
+                color: ink
+                font.pixelSize: 28
                 text: (reader.page || 0) + " / " + (reader.count || 0)
             }
+            Rectangle {
+                id: nextButton
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                anchors.rightMargin: pad
+                width: 148
+                height: 64
+                radius: 4
+                color: ink
+                Text {
+                    anchors.centerIn: parent
+                    color: paper
+                    font.pixelSize: 22
+                    text: "Next"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: root.turn(1)
+                }
+            }
+        }
+        Text {
+            visible: root.footerShown && statusText !== ""
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 120
+            font.pixelSize: 22
+            color: ink
+            text: statusText
         }
     }
 }

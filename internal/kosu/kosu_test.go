@@ -187,6 +187,9 @@ func TestLibraryStreamAndProgress(t *testing.T) {
 	if pageFile == "" {
 		t.Fatal("missing page file")
 	}
+	if opened["manga_title"] != "Harbor" || opened["chapter_title"] != "#1  Start" {
+		t.Fatalf("titles %+v", opened)
+	}
 	if _, err := os.Stat(pageFile); err != nil {
 		t.Fatal(err)
 	}
