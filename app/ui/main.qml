@@ -32,6 +32,7 @@ Rectangle {
     property bool busy: false
     property string readerTitle: ""
     property int statusRequest: 0
+    property int setupHold: 0
     property var coverRequests: ({})
     readonly property bool canPrev: (reader.page || 0) > 1
 
@@ -177,11 +178,12 @@ Rectangle {
             statusText = ""
         if (data.settings)
             snapshot = data
-        if (data.sections) {
+        if (data.sections && ownsStatus(replyType)) {
             var keepCategoryX = categoryBar.contentX
             shelf = data
             snapshot = data
-            if (data.closed || (screen !== "reader" && screen !== "chapters"))
+            var stayOnSetup = screen === "setup" && replyType === setupHold
+            if (!stayOnSetup && (data.closed || (screen !== "reader" && screen !== "chapters")))
                 screen = "library"
             categoryBar.contentX = keepCategoryX
             Qt.callLater(function() {
@@ -202,11 +204,12 @@ Rectangle {
                 footerShown = keepFooter
             }
         }
-        if (data.has_server === false) {
+        if (data.has_server === false && ownsStatus(replyType)) {
             screen = "setup"
             fillSetup()
+            setupHold = replyType
         }
-        if (data.has_server === true && screen === "setup") {
+        if (data.has_server === true && screen === "setup" && ownsStatus(replyType)) {
             fillSetup()
             send({op: "library", refresh: true})
         }
@@ -397,6 +400,7 @@ Rectangle {
         } else if (label === "Setup") {
             fillSetup()
             screen = "setup"
+            setupHold = statusRequest
         } else if (label === "Library") {
             screen = "library"
             send({op: "library", refresh: false})

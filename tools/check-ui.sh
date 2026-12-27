@@ -47,6 +47,7 @@ if command -v xdotool >/dev/null 2>&1 && command -v import >/dev/null 2>&1 && co
   "$root/tools/check-library-scroll.sh"
   if command -v tesseract >/dev/null 2>&1; then
     "$root/tools/check-chapter-title.sh"
+    "$root/tools/check-reply-overrides.sh"
     "$root/tools/check-reply-status.sh"
     "$root/tools/check-stale-status.sh"
     "$root/tools/check-reader-race.sh"

@@ -235,14 +235,6 @@ func (a *App) Chapters(mangaID int, refresh bool) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if manga.Unread == 0 {
-		for _, item := range a.Library.Mangas {
-			if item.ID == mangaID {
-				manga.Unread = item.Unread
-				break
-			}
-		}
-	}
 	progress := a.progressMap()
 	order := a.Settings.ChapterOrder
 	sorted := SortChapters(chapters, order)
