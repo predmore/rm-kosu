@@ -273,6 +273,16 @@ func TestSaveServerKeepsBlankPassword(t *testing.T) {
 	if server == nil || server.AuthMode != "none" || server.Password != "" {
 		t.Fatalf("auth none kept password: %+v", server)
 	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "basic_auth", "reader", "typed", "home"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SaveServer("http://192.168.1.20:4567", "none", "", "typed", "home"); err != nil {
+		t.Fatal(err)
+	}
+	server = app.ActiveServer()
+	if server == nil || server.AuthMode != "none" || server.Password != "" {
+		t.Fatalf("auth none stored a submitted password: %+v", server)
+	}
 }
 
 func TestHandleUnknownOp(t *testing.T) {

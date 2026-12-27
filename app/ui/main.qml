@@ -226,7 +226,15 @@ Rectangle {
             for (var shelfKey in shelf)
                 nextShelf[shelfKey] = shelf[shelfKey]
             nextShelf.sections = nextSections
+            var keepY = libraryView.contentY
+            var keepX = categoryBar.contentX
             shelf = nextShelf
+            libraryView.contentY = keepY
+            categoryBar.contentX = keepX
+            Qt.callLater(function() {
+                libraryView.contentY = keepY
+                categoryBar.contentX = keepX
+            })
         }
     }
 
@@ -474,6 +482,8 @@ Rectangle {
                             anchors.fill: parent
                             onClicked: {
                                 root.authMode = modelData.id
+                                if (modelData.id === "none")
+                                    passField.text = ""
                                 root.statusText = ""
                             }
                         }
@@ -558,7 +568,7 @@ Rectangle {
                         base_url: urlField.text,
                         auth_mode: root.authMode,
                         username: userField.text,
-                        password: passField.text
+                        password: root.authMode === "none" ? "" : passField.text
                     })
                 }
             }

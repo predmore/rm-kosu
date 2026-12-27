@@ -76,7 +76,9 @@ func (a *App) SaveServer(baseURL, authMode, username, password, name string) err
 		authMode = "none"
 	}
 	id := ServerID(normalized)
-	if password == "" && authMode != "none" {
+	if authMode == "none" {
+		password = ""
+	} else if password == "" {
 		for i := range a.Settings.Servers {
 			if a.Settings.Servers[i].ID == id && a.Settings.Servers[i].Password != "" {
 				password = a.Settings.Servers[i].Password

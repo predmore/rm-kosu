@@ -44,6 +44,7 @@ trap - EXIT INT TERM
 if command -v xdotool >/dev/null 2>&1 && command -v import >/dev/null 2>&1 && command -v convert >/dev/null 2>&1 && command -v Xvfb >/dev/null 2>&1; then
   "$root/tools/check-chapter-cover.sh"
   "$root/tools/check-category-scroll.sh"
+  "$root/tools/check-library-scroll.sh"
   if command -v tesseract >/dev/null 2>&1; then
     "$root/tools/check-reply-status.sh"
   else
