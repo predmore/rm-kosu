@@ -35,6 +35,7 @@ Rectangle {
     property int setupHold: 0
     property var coverRequests: ({})
     readonly property bool canPrev: (reader.page || 0) > 1
+    readonly property int readerChrome: 92
 
     readonly property int shelfCols: Math.max(2, Math.floor((width - pad * 2 + 18) / 210))
     readonly property int shelfGap: 18
@@ -417,7 +418,7 @@ Rectangle {
             Repeater {
                 model: {
                     if (root.screen === "library")
-                        return [root.sortLabel(), root.unreadOn() ? "Unread on" : "Unread", "Refresh", "Setup"]
+                        return ["Setup"]
                     if (root.screen === "chapters")
                         return ["Continue", "Save", "Library"]
                     if (root.screen === "setup" && shelf.sections)
@@ -487,7 +488,7 @@ Rectangle {
         visible: root.screen !== "reader" && (statusText !== "" || busy)
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        font.pixelSize: 20
+        font.pixelSize: 24
         color: root.busy || statusText === "Saved for offline reading." || statusText === "End of chapter" ? mute : "#8a1c1c"
         text: root.busy ? "Loading…" : statusText
     }
@@ -676,9 +677,39 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         clip: true
+        Row {
+            id: libraryTools
+            anchors.top: parent.top
+            anchors.topMargin: 12
+            anchors.left: parent.left
+            anchors.leftMargin: pad
+            spacing: 10
+            Repeater {
+                model: [root.sortLabel(), root.unreadOn() ? "Unread on" : "Unread", "Refresh"]
+                Rectangle {
+                    width: Math.max(118, toolLabel.implicitWidth + 28)
+                    height: 64
+                    radius: 4
+                    color: modelData === "Unread on" ? ink : card
+                    border.width: 2
+                    border.color: ink
+                    Text {
+                        id: toolLabel
+                        anchors.centerIn: parent
+                        color: modelData === "Unread on" ? paper : ink
+                        font.pixelSize: 20
+                        text: modelData
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.onToolbar(modelData)
+                    }
+                }
+            }
+        }
         Flickable {
             id: categoryBar
-            anchors.top: parent.top
+            anchors.top: libraryTools.bottom
             anchors.topMargin: 12
             anchors.left: parent.left
             anchors.right: parent.right
@@ -993,7 +1024,7 @@ Rectangle {
         Image {
             id: pageImage
             anchors.fill: parent
-            anchors.topMargin: root.footerShown ? 92 : 0
+            anchors.topMargin: root.readerChrome
             anchors.bottomMargin: root.footerShown ? 120 : 0
             fillMode: Image.PreserveAspectFit
             cache: false
@@ -1003,6 +1034,8 @@ Rectangle {
         MouseArea {
             id: pageTap
             anchors.fill: parent
+            anchors.topMargin: root.readerChrome
+            anchors.bottomMargin: root.footerShown ? 120 : 0
             property real pressX: 0
             property bool swiped: false
             onPressed: {
@@ -1186,27 +1219,44 @@ Rectangle {
             }
         }
         Rectangle {
-            id: readerLeaveButton
+            id: readerLeaveBar
             visible: !root.footerShown
-            anchors.top: parent.top
             anchors.left: parent.left
-            anchors.topMargin: 16
-            anchors.leftMargin: 16
-            width: 118
-            height: 64
-            radius: 4
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: root.readerChrome
             color: paper
-            border.width: 2
-            border.color: ink
-            Text {
-                anchors.centerIn: parent
-                color: ink
-                font.pixelSize: 20
-                text: "Exit"
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 2
+                color: line
             }
             MouseArea {
                 anchors.fill: parent
-                onClicked: root.leaveApp()
+            }
+            Rectangle {
+                id: readerLeaveButton
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: 18
+                width: 118
+                height: 64
+                radius: 4
+                color: card
+                border.width: 2
+                border.color: ink
+                Text {
+                    anchors.centerIn: parent
+                    color: ink
+                    font.pixelSize: 20
+                    text: "Exit"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: root.leaveApp()
+                }
             }
         }
         Rectangle {

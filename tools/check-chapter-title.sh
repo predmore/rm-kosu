@@ -89,7 +89,7 @@ if [ -z "$win" ]; then
 fi
 xdotool windowmove "$win" 40 40 || true
 sleep 0.3
-xdotool mousemove --window "$win" 140 360 click 1
+xdotool mousemove --window "$win" 140 440 click 1
 sleep 1.8
 import -window "$win" "$shot_dir/chapters.png"
 import -window "$win" -crop "620x140+150+90" "$shot_dir/header.png"

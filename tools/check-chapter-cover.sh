@@ -138,7 +138,7 @@ import -window "$win" "$shot_dir/library.png"
 
 echo delay-harbor >"$mode_file"
 # Harbor is the first Shonen cell.
-xdotool mousemove --window "$win" 140 360 click 1
+xdotool mousemove --window "$win" 140 440 click 1
 sleep 2.2
 import -window "$win" "$shot_dir/harbor.png"
 # Library, then Tideway on the second Shonen row.

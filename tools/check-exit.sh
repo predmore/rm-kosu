@@ -191,7 +191,7 @@ xdotool mousemove --window "$win" 740 46 click 1
 sleep 1.2
 
 echo delay-library >"$mode_file"
-xdotool mousemove --window "$win" 620 46 click 1
+xdotool mousemove --window "$win" 350 136 click 1
 sleep 0.5
 need_exit library-loading
 echo "$text" | grep -qi "Loading" || {
@@ -201,7 +201,7 @@ echo "$text" | grep -qi "Loading" || {
 sleep 4.2
 echo ok >"$mode_file"
 
-xdotool mousemove --window "$win" 140 360 click 1
+xdotool mousemove --window "$win" 140 440 click 1
 sleep 1.8
 need_exit chapters
 echo "$text" | grep -qi "Harbor Lights" || {
@@ -216,6 +216,31 @@ if echo "$text" | grep -qi "Close"; then
   echo "check-exit: reader overlay was already open" >&2
   exit 1
 fi
+python3 - "$shot_dir/reader.png" <<'PY'
+import subprocess
+import sys
+
+def pixel(path, x, y):
+    out = subprocess.check_output(
+        ["convert", path, "-format", f"%[pixel:p{{{x},{y}}}]", "info:"],
+        text=True,
+    ).strip()
+    body = out[out.find("(") + 1 : out.find(")")]
+    return tuple(int(float(p)) for p in body.split(",")[:3])
+
+def dist(a, b):
+    return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+
+paper = (247, 244, 238)
+strip = pixel(sys.argv[1], 400, 40)
+page = pixel(sys.argv[1], 400, 140)
+print("reader strip", strip, "page", page)
+if dist(strip, paper) > 24:
+    raise SystemExit(f"full-screen reader strip is not clear of the page: {strip}")
+if dist(page, paper) < 18:
+    raise SystemExit("full-screen reader page did not start below the Exit strip")
+print("reader Exit stayed off the page")
+PY
 
 # Right third still advances while Exit is on the page.
 xdotool mousemove --window "$win" 730 540 click 1
