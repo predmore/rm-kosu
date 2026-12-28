@@ -35,7 +35,6 @@ Rectangle {
     property int setupHold: 0
     property var coverRequests: ({})
     readonly property bool canPrev: (reader.page || 0) > 1
-    readonly property int readerChrome: 92
 
     readonly property int shelfCols: Math.max(2, Math.floor((width - pad * 2 + 18) / 210))
     readonly property int shelfGap: 18
@@ -1064,7 +1063,7 @@ Rectangle {
         Image {
             id: pageImage
             anchors.fill: parent
-            anchors.topMargin: root.readerChrome
+            anchors.topMargin: root.footerShown ? 92 : 0
             anchors.bottomMargin: root.footerShown ? 120 : 0
             fillMode: Image.PreserveAspectFit
             cache: false
@@ -1074,7 +1073,7 @@ Rectangle {
         MouseArea {
             id: pageTap
             anchors.fill: parent
-            anchors.topMargin: root.readerChrome
+            anchors.topMargin: root.footerShown ? 92 : 0
             anchors.bottomMargin: root.footerShown ? 120 : 0
             property real pressX: 0
             property bool swiped: false
@@ -1255,47 +1254,6 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: root.turn(1)
-                }
-            }
-        }
-        Rectangle {
-            id: readerLeaveBar
-            visible: !root.footerShown
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: root.readerChrome
-            color: paper
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 2
-                color: line
-            }
-            MouseArea {
-                anchors.fill: parent
-            }
-            Rectangle {
-                id: readerLeaveButton
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 18
-                width: 118
-                height: 64
-                radius: 4
-                color: card
-                border.width: 2
-                border.color: ink
-                Text {
-                    anchors.centerIn: parent
-                    color: ink
-                    font.pixelSize: 20
-                    text: "Exit"
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: root.leaveApp()
                 }
             }
         }

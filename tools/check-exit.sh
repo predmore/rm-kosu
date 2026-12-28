@@ -1,5 +1,7 @@
 #!/bin/sh
-# Every screen must show a labeled Exit, and Exit must leave the app.
+# Other screens must show a labeled Exit, and Exit must leave the app.
+# The full-screen reader stays clear of chrome. Center tap shows Exit
+# on the overlay, and center tap again hides it.
 # Right advances, left goes back, and center still opens the overlay.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
@@ -211,9 +213,17 @@ echo "$text" | grep -qi "Harbor Lights" || {
 
 xdotool mousemove --window "$win" 240 410 click 1
 sleep 1.8
-need_exit reader
+text=$(ocr_full reader)
+echo "reader OCR: $text"
 if echo "$text" | grep -qi "Close"; then
   echo "check-exit: reader overlay was already open" >&2
+  exit 1
+fi
+convert "$shot_dir/reader.png" -crop "100x44+28+24" +repage -resize 400% "$shot_dir/reader-exit.png"
+reader_exit=$(tesseract "$shot_dir/reader-exit.png" stdout --psm 7 2>/dev/null | tr '\n' ' ')
+echo "reader Exit OCR: $reader_exit"
+if echo "$reader_exit" | grep -qi "Exit"; then
+  echo "check-exit: full-screen reader still showed Exit chrome" >&2
   exit 1
 fi
 python3 - "$shot_dir/reader.png" <<'PY'
@@ -232,17 +242,19 @@ def dist(a, b):
     return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
 
 paper = (247, 244, 238)
-strip = pixel(sys.argv[1], 400, 40)
-page = pixel(sys.argv[1], 400, 140)
-print("reader strip", strip, "page", page)
-if dist(strip, paper) > 24:
-    raise SystemExit(f"full-screen reader strip is not clear of the page: {strip}")
-if dist(page, paper) < 18:
-    raise SystemExit("full-screen reader page did not start below the Exit strip")
-print("reader Exit stayed off the page")
+banner = None
+for y in range(0, 92):
+    sample = pixel(sys.argv[1], 400, y)
+    if dist(sample, paper) > 18:
+        banner = (y, sample)
+        break
+print("reader banner", banner)
+if banner is None:
+    raise SystemExit("full-screen reader page did not reach the top of the screen")
+print("full-screen reader stayed clear of chrome")
 PY
 
-# Right third still advances while Exit is on the page.
+# Right third still advances on the full-screen page.
 xdotool mousemove --window "$win" 730 540 click 1
 sleep 0.8
 xdotool mousemove --window "$win" 400 540 click 1

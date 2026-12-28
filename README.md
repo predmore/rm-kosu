@@ -12,8 +12,8 @@ If you already read in KOReader, use the [Kosu KOReader plugin](https://github.c
 - Browse the library as a cover grid, grouped by Suwayomi category. Titles with unread chapters show a count on the cover. A title in more than one category appears in each group.
 - Filter by category, sort by title, reverse title, unread count, or last read, and hide titles with nothing unread.
 - Open a title to see its cover, author, chapter count, and chapter list. Chapters are listed newest first. **Continue** and **Save** sit under the header, and **Continue** resumes the last chapter you were reading.
-- Read with the page filling the screen below a thin top strip. Tap the right third of the screen to advance, the left third to go back, or swipe. Tap the center to show the title, page count, **Previous**, **Next**, **Close**, and **Exit**. **Exit** stays in that top strip while the page is full screen, and on every other screen.
-- Leave Kosu with **Exit**. **Close** on the reader overlay returns to the chapter list.
+- Read with the page filling the screen. Tap the right third of the screen to advance, the left third to go back, or swipe. Tap the center to show the title, page count, **Previous**, **Next**, **Close**, and **Exit**. Tap the center again to hide that overlay and return to the full page.
+- Leave Kosu with **Exit**. Other screens keep **Exit** in the header. **Close** on the reader overlay returns to the chapter list.
 - Resume at the last page you opened. Progress is kept on the tablet and sent back to Suwayomi when the server is reachable.
 - Tap **Save** on a title to download its chapters and keep those files on the tablet. Other pages stay in a 256 MB cache. Older cached pages are removed when that cache is full. Saved titles stay outside that limit.
 
