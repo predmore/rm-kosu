@@ -91,7 +91,7 @@ Rectangle {
     function friendlyError(code) {
         if (code === "invalid_url")
             return "Enter a full address, such as http://192.168.1.20:4567."
-        if (code === "network")
+        if (code === "network" || (code && code.indexOf("network") === 0))
             return "Could not reach the Suwayomi server."
         if (code === "no_server")
             return "Connect to a Suwayomi server first."
@@ -103,6 +103,10 @@ Rectangle {
             return "This is the first page."
         if (code === "no_session")
             return "Open a chapter first."
+        if (code === "simple_login_failed")
+            return "Simple login failed."
+        if (code && code.indexOf("http ") === 0)
+            return "The Suwayomi server returned an error."
         if (!code)
             return "The request failed."
         return code.replace(/_/g, " ")
@@ -164,6 +168,12 @@ Rectangle {
         passField.focus = false
         keyboardSink.forceActiveFocus()
         Qt.inputMethod.hide()
+    }
+
+    function leaveApp() {
+        hideKeyboard()
+        endpoint.terminate()
+        root.close()
     }
 
     function connectServer() {
@@ -355,11 +365,33 @@ Rectangle {
             height: 2
             color: line
         }
+        Rectangle {
+            id: exitButton
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 18
+            width: 118
+            height: 64
+            radius: 4
+            color: card
+            border.width: 2
+            border.color: ink
+            Text {
+                anchors.centerIn: parent
+                color: ink
+                font.pixelSize: 20
+                text: "Exit"
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.leaveApp()
+            }
+        }
         Text {
             id: titleText
             anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: pad
+            anchors.left: exitButton.right
+            anchors.leftMargin: 16
             anchors.right: toolbar.left
             anchors.rightMargin: 16
             elide: Text.ElideRight
@@ -1023,10 +1055,32 @@ Rectangle {
             MouseArea {
                 anchors.fill: parent
             }
-            Text {
+            Rectangle {
+                id: readerExitButton
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
-                anchors.leftMargin: pad
+                anchors.leftMargin: 18
+                width: 118
+                height: 64
+                radius: 4
+                color: card
+                border.width: 2
+                border.color: ink
+                Text {
+                    anchors.centerIn: parent
+                    color: ink
+                    font.pixelSize: 20
+                    text: "Exit"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: root.leaveApp()
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: readerExitButton.right
+                anchors.leftMargin: 16
                 anchors.right: closeButton.left
                 anchors.rightMargin: 16
                 elide: Text.ElideRight
@@ -1089,10 +1143,10 @@ Rectangle {
                 radius: 4
                 color: root.canPrev ? card : paper
                 border.width: 2
-                border.color: ink
+                border.color: root.canPrev ? ink : line
                 Text {
                     anchors.centerIn: parent
-                    color: ink
+                    color: root.canPrev ? ink : mute
                     font.pixelSize: 22
                     font.bold: true
                     text: "Previous"
@@ -1129,6 +1183,30 @@ Rectangle {
                     anchors.fill: parent
                     onClicked: root.turn(1)
                 }
+            }
+        }
+        Rectangle {
+            id: readerLeaveButton
+            visible: !root.footerShown
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.topMargin: 16
+            anchors.leftMargin: 16
+            width: 118
+            height: 64
+            radius: 4
+            color: paper
+            border.width: 2
+            border.color: ink
+            Text {
+                anchors.centerIn: parent
+                color: ink
+                font.pixelSize: 20
+                text: "Exit"
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.leaveApp()
             }
         }
         Rectangle {

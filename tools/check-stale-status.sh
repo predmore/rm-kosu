@@ -121,10 +121,14 @@ sleep 1.6
 import -window "$win" "$shot_dir/error-full.png"
 error_text=$(ocr "$shot_dir/error.png" "810x70+0+92")
 echo "error OCR: $error_text"
-echo "$error_text" | grep -qiE "reach|failed|Suwayomi|Connect" || {
+echo "$error_text" | grep -qi "Could not reach the Suwayomi server" || {
   echo "check-stale-status: Connect did not show an error" >&2
   exit 1
 }
+if echo "$error_text" | grep -qiE "dial tcp|connection refused|graphql"; then
+  echo "check-stale-status: Connect showed a raw network error" >&2
+  exit 1
+fi
 
 # Bring the delayed mock back and retry.
 python3 - "$root/tools/mock-suwayomi.py" "$mode_file" >"$mock_log" 2>&1 <<'PY' &
