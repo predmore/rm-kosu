@@ -11,7 +11,7 @@ If you already read in KOReader, use the [Kosu KOReader plugin](https://github.c
 - Connect to your Suwayomi server. Authentication can be none, Basic, UI login, or Simple login.
 - Browse the library as a cover grid, grouped by Suwayomi category. Titles with unread chapters show a count on the cover. A title in more than one category appears in each group.
 - Filter by category, sort by title, reverse title, unread count, or last read, and hide titles with nothing unread.
-- Open a title to see its cover, author, chapter count, and chapter list. Chapters are listed newest first. **Continue** resumes the last chapter you were reading.
+- Open a title to see its cover, author, chapter count, and chapter list. Chapters are listed newest first. **Continue** and **Save** sit under the header, and **Continue** resumes the last chapter you were reading.
 - Read with the page filling the screen below a thin top strip. Tap the right third of the screen to advance, the left third to go back, or swipe. Tap the center to show the title, page count, **Previous**, **Next**, **Close**, and **Exit**. **Exit** stays in that top strip while the page is full screen, and on every other screen.
 - Leave Kosu with **Exit**. **Close** on the reader overlay returns to the chapter list.
 - Resume at the last page you opened. Progress is kept on the tablet and sent back to Suwayomi when the server is reachable.

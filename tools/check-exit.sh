@@ -209,7 +209,7 @@ echo "$text" | grep -qi "Harbor Lights" || {
   exit 1
 }
 
-xdotool mousemove --window "$win" 240 330 click 1
+xdotool mousemove --window "$win" 240 410 click 1
 sleep 1.8
 need_exit reader
 if echo "$text" | grep -qi "Close"; then

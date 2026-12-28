@@ -168,8 +168,8 @@ def pixel(path, x, y):
 def dist(a, b):
     return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
 
-# Chapter header cover is at pad 28, below the 92px bar plus 18px spacer.
-sample = (82, 186)
+# Chapter header cover is at pad 28, below the 92px bar and the Continue/Save row.
+sample = (82, 230)
 harbor_ink = (36, 58, 74)
 tideway_ink = (48, 46, 78)
 harbor = pixel(sys.argv[3], *sample)

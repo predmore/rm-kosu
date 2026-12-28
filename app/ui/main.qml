@@ -420,7 +420,7 @@ Rectangle {
                     if (root.screen === "library")
                         return ["Setup"]
                     if (root.screen === "chapters")
-                        return ["Continue", "Save", "Library"]
+                        return ["Library"]
                     if (root.screen === "setup" && shelf.sections)
                         return ["Library"]
                     return []
@@ -877,9 +877,48 @@ Rectangle {
     }
 
     // Chapters
-    Flickable {
+    Item {
+        id: chaptersPane
         visible: root.screen === "chapters"
         anchors.top: statusLine.visible ? statusLine.bottom : topBar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        clip: true
+        Row {
+            id: chapterTools
+            anchors.top: parent.top
+            anchors.topMargin: 12
+            anchors.left: parent.left
+            anchors.leftMargin: pad
+            spacing: 10
+            Repeater {
+                model: ["Continue", "Save"]
+                Rectangle {
+                    width: Math.max(118, chapterToolLabel.implicitWidth + 28)
+                    height: 64
+                    radius: 4
+                    color: card
+                    border.width: 2
+                    border.color: ink
+                    Text {
+                        id: chapterToolLabel
+                        anchors.centerIn: parent
+                        color: ink
+                        font.pixelSize: 20
+                        text: modelData
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.onToolbar(modelData)
+                    }
+                }
+            }
+        }
+    Flickable {
+        id: chaptersView
+        anchors.top: chapterTools.bottom
+        anchors.topMargin: 8
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -1011,6 +1050,7 @@ Rectangle {
                 }
             }
         }
+    }
     }
 
     // Reader

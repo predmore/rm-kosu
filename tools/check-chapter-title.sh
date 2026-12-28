@@ -92,23 +92,41 @@ sleep 0.3
 xdotool mousemove --window "$win" 140 440 click 1
 sleep 1.8
 import -window "$win" "$shot_dir/chapters.png"
-import -window "$win" -crop "620x140+150+90" "$shot_dir/header.png"
+import -window "$win" -crop "810x92+0+0" "$shot_dir/bar.png"
+convert "$shot_dir/chapters.png" -crop "100x44+28+24" +repage -resize 400% "$shot_dir/exit.png"
+convert "$shot_dir/chapters.png" -crop "140x44+650+24" +repage -resize 400% "$shot_dir/library.png"
+import -window "$win" -crop "620x160+150+160" "$shot_dir/header.png"
 
-python3 - "$shot_dir/header.png" <<'PY'
+python3 - "$shot_dir/bar.png" "$shot_dir/header.png" "$shot_dir/exit.png" "$shot_dir/library.png" <<'PY'
 import subprocess
 import sys
 
-text = subprocess.check_output(
-    ["tesseract", sys.argv[1], "stdout", "--psm", "6"],
-    stderr=subprocess.DEVNULL,
-    text=True,
-)
+def ocr(path, psm="6"):
+    return subprocess.check_output(
+        ["tesseract", path, "stdout", "--psm", psm],
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+
+bar = ocr(sys.argv[1])
+text = ocr(sys.argv[2])
+exit_text = ocr(sys.argv[3], "7")
+library_text = ocr(sys.argv[4], "7")
+print("bar OCR:", " ".join(bar.split()))
 print("header OCR:", " ".join(text.split()))
+print("Exit OCR:", " ".join(exit_text.split()))
+print("Library OCR:", " ".join(library_text.split()))
+if "Exit" not in exit_text:
+    raise SystemExit("chapters header lost Exit")
+if "Library" not in library_text:
+    raise SystemExit("chapters header lost Library")
+if "Harbor Title" not in bar and "Long Harbor" not in bar:
+    raise SystemExit("chapters header crowded the long title")
 if "Mira" not in text or "Chen" not in text:
     raise SystemExit("long title covered the author line")
 if "unread" not in text.lower() and "chapter" not in text.lower():
     raise SystemExit("long title covered the chapter count")
-print("long chapter title left the author and count readable")
+print("long chapter title left the header, author, and count readable")
 PY
 
 if grep -Eiq "is not a type|unavailable|does not exist|ReferenceError|TypeError" "$qml_log"; then

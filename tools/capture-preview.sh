@@ -43,7 +43,7 @@ DISPLAY=:98 scrot "$out/library.png"
 DISPLAY=:98 xdotool mousemove 140 280 click 1
 sleep 1.4
 DISPLAY=:98 scrot "$out/chapters.png"
-DISPLAY=:98 xdotool mousemove 240 430 click 1
+DISPLAY=:98 xdotool mousemove 240 410 click 1
 sleep 1.4
 DISPLAY=:98 scrot "$out/reader.png"
 echo "wrote $out"

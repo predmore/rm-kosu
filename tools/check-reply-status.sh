@@ -155,7 +155,7 @@ echo delay-fail-cover >"$mode_file"
 xdotool mousemove --window "$win" 140 440 click 1
 sleep 1.8
 import -window "$win" "$shot_dir/chapters-before-reader.png"
-xdotool mousemove --window "$win" 240 430 click 1
+xdotool mousemove --window "$win" 240 410 click 1
 sleep 1.4
 # The right third advances pages.
 for _ in 1 2 3 4; do

@@ -104,7 +104,7 @@ hide_overlay() {
 # Harbor, then Harbor Lights, which has 4 pages.
 xdotool mousemove --window "$win" 140 440 click 1
 sleep 1.6
-xdotool mousemove --window "$win" 240 330 click 1
+xdotool mousemove --window "$win" 240 410 click 1
 sleep 1.8
 
 show_overlay
