@@ -53,6 +53,7 @@ if command -v xdotool >/dev/null 2>&1 && command -v import >/dev/null 2>&1 && co
     "$root/tools/check-reader-race.sh"
     "$root/tools/check-setup-keyboard.sh"
     "$root/tools/check-reader-taps.sh"
+    "$root/tools/check-exit.sh"
   else
     echo "Skipping reply status check; tesseract is missing"
   fi

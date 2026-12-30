@@ -120,9 +120,9 @@ ocr_full() {
 }
 
 open_harbor_lights() {
-  xdotool mousemove --window "$win" 140 360 click 1
+  xdotool mousemove --window "$win" 140 440 click 1
   sleep 1.6
-  xdotool mousemove --window "$win" 240 330 click 1
+  xdotool mousemove --window "$win" 240 410 click 1
   sleep 1.8
   # Center tap shows the reader footer.
   xdotool mousemove --window "$win" 400 540 click 1
@@ -150,7 +150,7 @@ fi
 
 # Reach the end of the chapter, then make Previous download slowly.
 echo ok >"$mode_file"
-xdotool mousemove --window "$win" 240 330 click 1
+xdotool mousemove --window "$win" 240 410 click 1
 sleep 2.2
 xdotool mousemove --window "$win" 400 540 click 1
 sleep 0.3

@@ -93,12 +93,12 @@ import -window "$win" "$shot_dir/before.png"
 
 # Drag the category bar to the end.
 flick_left() {
-  xdotool mousemove --window "$win" 720 150
+  xdotool mousemove --window "$win" 720 210
   xdotool mousedown 1
   x=720
   while [ "$x" -gt 60 ]; do
     x=$((x - 40))
-    xdotool mousemove --window "$win" "$x" 150
+    xdotool mousemove --window "$win" "$x" 210
     sleep 0.02
   done
   xdotool mouseup 1
@@ -128,10 +128,10 @@ def dist(a, b):
 paper = (247, 244, 238)
 ink = (22, 22, 22)
 card = (255, 253, 248)
-# Category chips sit around y=150. After a full scroll the last chip should
+# Category chips sit around y=210. After a full scroll the last chip should
 # end before the right inset, so the far edge stays paper.
-edge = pixel(sys.argv[1], 802, 150)
-inset = pixel(sys.argv[1], 770, 150)
+edge = pixel(sys.argv[1], 802, 210)
+inset = pixel(sys.argv[1], 770, 210)
 print("edge", edge, "inset", inset)
 if dist(edge, paper) > 18:
     raise SystemExit(f"last category chip is still clipped at the right edge: {edge}")
@@ -142,7 +142,7 @@ PY
 
 # Refresh while the bar is scrolled must keep the selected end of the row in view.
 import -window "$win" "$shot_dir/scrolled.png"
-xdotool mousemove --window "$win" 605 46 click 1
+xdotool mousemove --window "$win" 350 136 click 1
 sleep 1.6
 import -window "$win" "$shot_dir/after-refresh.png"
 
@@ -162,9 +162,9 @@ def dist(a, b):
     return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
 
 ink = (22, 22, 22)
-start_all = pixel(sys.argv[1], 50, 150)
-scrolled_all = pixel(sys.argv[2], 50, 150)
-after_all = pixel(sys.argv[3], 50, 150)
+start_all = pixel(sys.argv[1], 50, 210)
+scrolled_all = pixel(sys.argv[2], 50, 210)
+after_all = pixel(sys.argv[3], 50, 210)
 print("all", start_all, scrolled_all, after_all)
 if dist(start_all, ink) > 30:
     raise SystemExit(f"library did not start with the All chip: {start_all}")
@@ -176,7 +176,7 @@ print("category bar stayed scrolled after refresh")
 PY
 
 # Choosing the last chip must also keep the bar where it was scrolled.
-xdotool mousemove --window "$win" 700 150 click 1
+xdotool mousemove --window "$win" 700 210 click 1
 sleep 1.6
 import -window "$win" "$shot_dir/after-category.png"
 
@@ -196,8 +196,8 @@ def dist(a, b):
     return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
 
 ink = (22, 22, 22)
-before_all = pixel(sys.argv[1], 50, 150)
-after_all = pixel(sys.argv[2], 50, 150)
+before_all = pixel(sys.argv[1], 50, 210)
+after_all = pixel(sys.argv[2], 50, 210)
 print("category", before_all, after_all)
 if dist(before_all, ink) < 30:
     raise SystemExit("category bar was already back at All before the chip tap")

@@ -135,12 +135,12 @@ xdotool windowmove "$win" 40 40 || true
 sleep 0.3
 import -window "$win" "$shot_dir/start.png"
 
-xdotool mousemove --window "$win" 720 150
+xdotool mousemove --window "$win" 720 210
 xdotool mousedown 1
 x=720
 while [ "$x" -gt 80 ]; do
   x=$((x - 40))
-  xdotool mousemove --window "$win" "$x" 150
+  xdotool mousemove --window "$win" "$x" 210
   sleep 0.02
 done
 xdotool mouseup 1
@@ -179,9 +179,9 @@ def dist(a, b):
 
 ink = (22, 22, 22)
 # Chosen All chip is ink at the start. After scrolling it leaves the left edge.
-start_all = pixel(sys.argv[1], 50, 150)
-scrolled_all = pixel(sys.argv[2], 50, 150)
-after_all = pixel(sys.argv[3], 50, 168)
+start_all = pixel(sys.argv[1], 50, 210)
+scrolled_all = pixel(sys.argv[2], 50, 210)
+after_all = pixel(sys.argv[3], 50, 228)
 print("all", start_all, scrolled_all, after_all)
 if dist(start_all, ink) > 30:
     raise SystemExit(f"library did not start with the All chip: {start_all}")
@@ -195,9 +195,9 @@ def ocr(path, crop):
     subprocess.check_call(["convert", path, "-crop", crop, cropped])
     return subprocess.check_output(["tesseract", cropped, "stdout", "--psm", "6"], stderr=subprocess.DEVNULL, text=True)
 
-start_grid = ocr(sys.argv[1], "810x420+0+180")
-scrolled_grid = ocr(sys.argv[2], "810x420+0+180")
-after_grid = ocr(sys.argv[3], "810x420+0+200")
+start_grid = ocr(sys.argv[1], "810x420+0+250")
+scrolled_grid = ocr(sys.argv[2], "810x420+0+250")
+after_grid = ocr(sys.argv[3], "810x420+0+270")
 print("start grid:", " ".join(start_grid.split()))
 print("scrolled grid:", " ".join(scrolled_grid.split()))
 print("after cover grid:", " ".join(after_grid.split()))

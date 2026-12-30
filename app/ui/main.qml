@@ -91,7 +91,7 @@ Rectangle {
     function friendlyError(code) {
         if (code === "invalid_url")
             return "Enter a full address, such as http://192.168.1.20:4567."
-        if (code === "network")
+        if (code === "network" || (code && code.indexOf("network") === 0))
             return "Could not reach the Suwayomi server."
         if (code === "no_server")
             return "Connect to a Suwayomi server first."
@@ -103,6 +103,10 @@ Rectangle {
             return "This is the first page."
         if (code === "no_session")
             return "Open a chapter first."
+        if (code === "simple_login_failed")
+            return "Simple login failed."
+        if (code && code.indexOf("http ") === 0)
+            return "The Suwayomi server returned an error."
         if (!code)
             return "The request failed."
         return code.replace(/_/g, " ")
@@ -164,6 +168,12 @@ Rectangle {
         passField.focus = false
         keyboardSink.forceActiveFocus()
         Qt.inputMethod.hide()
+    }
+
+    function leaveApp() {
+        hideKeyboard()
+        endpoint.terminate()
+        root.close()
     }
 
     function connectServer() {
@@ -355,11 +365,33 @@ Rectangle {
             height: 2
             color: line
         }
+        Rectangle {
+            id: exitButton
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 18
+            width: 118
+            height: 64
+            radius: 4
+            color: card
+            border.width: 2
+            border.color: ink
+            Text {
+                anchors.centerIn: parent
+                color: ink
+                font.pixelSize: 20
+                text: "Exit"
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.leaveApp()
+            }
+        }
         Text {
             id: titleText
             anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: pad
+            anchors.left: exitButton.right
+            anchors.leftMargin: 16
             anchors.right: toolbar.left
             anchors.rightMargin: 16
             elide: Text.ElideRight
@@ -385,9 +417,9 @@ Rectangle {
             Repeater {
                 model: {
                     if (root.screen === "library")
-                        return [root.sortLabel(), root.unreadOn() ? "Unread on" : "Unread", "Refresh", "Setup"]
+                        return ["Setup"]
                     if (root.screen === "chapters")
-                        return ["Continue", "Save", "Library"]
+                        return ["Library"]
                     if (root.screen === "setup" && shelf.sections)
                         return ["Library"]
                     return []
@@ -455,7 +487,7 @@ Rectangle {
         visible: root.screen !== "reader" && (statusText !== "" || busy)
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        font.pixelSize: 20
+        font.pixelSize: 24
         color: root.busy || statusText === "Saved for offline reading." || statusText === "End of chapter" ? mute : "#8a1c1c"
         text: root.busy ? "Loading…" : statusText
     }
@@ -644,9 +676,39 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         clip: true
+        Row {
+            id: libraryTools
+            anchors.top: parent.top
+            anchors.topMargin: 12
+            anchors.left: parent.left
+            anchors.leftMargin: pad
+            spacing: 10
+            Repeater {
+                model: [root.sortLabel(), root.unreadOn() ? "Unread on" : "Unread", "Refresh"]
+                Rectangle {
+                    width: Math.max(118, toolLabel.implicitWidth + 28)
+                    height: 64
+                    radius: 4
+                    color: modelData === "Unread on" ? ink : card
+                    border.width: 2
+                    border.color: ink
+                    Text {
+                        id: toolLabel
+                        anchors.centerIn: parent
+                        color: modelData === "Unread on" ? paper : ink
+                        font.pixelSize: 20
+                        text: modelData
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.onToolbar(modelData)
+                    }
+                }
+            }
+        }
         Flickable {
             id: categoryBar
-            anchors.top: parent.top
+            anchors.top: libraryTools.bottom
             anchors.topMargin: 12
             anchors.left: parent.left
             anchors.right: parent.right
@@ -814,9 +876,48 @@ Rectangle {
     }
 
     // Chapters
-    Flickable {
+    Item {
+        id: chaptersPane
         visible: root.screen === "chapters"
         anchors.top: statusLine.visible ? statusLine.bottom : topBar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        clip: true
+        Row {
+            id: chapterTools
+            anchors.top: parent.top
+            anchors.topMargin: 12
+            anchors.left: parent.left
+            anchors.leftMargin: pad
+            spacing: 10
+            Repeater {
+                model: ["Continue", "Save"]
+                Rectangle {
+                    width: Math.max(118, chapterToolLabel.implicitWidth + 28)
+                    height: 64
+                    radius: 4
+                    color: card
+                    border.width: 2
+                    border.color: ink
+                    Text {
+                        id: chapterToolLabel
+                        anchors.centerIn: parent
+                        color: ink
+                        font.pixelSize: 20
+                        text: modelData
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.onToolbar(modelData)
+                    }
+                }
+            }
+        }
+    Flickable {
+        id: chaptersView
+        anchors.top: chapterTools.bottom
+        anchors.topMargin: 8
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -949,6 +1050,7 @@ Rectangle {
             }
         }
     }
+    }
 
     // Reader
     Item {
@@ -971,6 +1073,8 @@ Rectangle {
         MouseArea {
             id: pageTap
             anchors.fill: parent
+            anchors.topMargin: root.footerShown ? 92 : 0
+            anchors.bottomMargin: root.footerShown ? 120 : 0
             property real pressX: 0
             property bool swiped: false
             onPressed: {
@@ -1023,10 +1127,32 @@ Rectangle {
             MouseArea {
                 anchors.fill: parent
             }
-            Text {
+            Rectangle {
+                id: readerExitButton
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
-                anchors.leftMargin: pad
+                anchors.leftMargin: 18
+                width: 118
+                height: 64
+                radius: 4
+                color: card
+                border.width: 2
+                border.color: ink
+                Text {
+                    anchors.centerIn: parent
+                    color: ink
+                    font.pixelSize: 20
+                    text: "Exit"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: root.leaveApp()
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: readerExitButton.right
+                anchors.leftMargin: 16
                 anchors.right: closeButton.left
                 anchors.rightMargin: 16
                 elide: Text.ElideRight
@@ -1089,10 +1215,10 @@ Rectangle {
                 radius: 4
                 color: root.canPrev ? card : paper
                 border.width: 2
-                border.color: ink
+                border.color: root.canPrev ? ink : line
                 Text {
                     anchors.centerIn: parent
-                    color: ink
+                    color: root.canPrev ? ink : mute
                     font.pixelSize: 22
                     font.bold: true
                     text: "Previous"

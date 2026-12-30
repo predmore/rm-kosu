@@ -115,7 +115,7 @@ xdotool windowmove "$win" 40 40 || true
 sleep 0.3
 
 echo delay-library >"$mode_file"
-xdotool mousemove --window "$win" 605 46 click 1
+xdotool mousemove --window "$win" 350 136 click 1
 sleep 0.3
 xdotool mousemove --window "$win" 760 46 click 1
 sleep 0.6
@@ -143,7 +143,7 @@ echo ok >"$mode_file"
 xdotool mousemove --window "$win" 760 46 click 1
 sleep 1.4
 echo delay-chapters >"$mode_file"
-xdotool mousemove --window "$win" 140 360 click 1
+xdotool mousemove --window "$win" 140 440 click 1
 sleep 0.3
 xdotool mousemove --window "$win" 760 46 click 1
 sleep 0.6

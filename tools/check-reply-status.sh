@@ -133,7 +133,7 @@ ocr() {
 }
 
 echo delay-chapters >"$mode_file"
-xdotool mousemove --window "$win" 140 360 click 1
+xdotool mousemove --window "$win" 140 440 click 1
 sleep 1.4
 loading_text=$(ocr "$shot_dir/loading.png" "810x56+0+92")
 echo "loading OCR: $loading_text"
@@ -149,13 +149,13 @@ xdotool mousemove --window "$win" 740 46 click 1
 sleep 1.2
 echo fail >"$mode_file"
 # Refresh so missing covers stay missing.
-xdotool mousemove --window "$win" 620 46 click 1
+xdotool mousemove --window "$win" 350 136 click 1
 sleep 1.6
 echo delay-fail-cover >"$mode_file"
-xdotool mousemove --window "$win" 140 360 click 1
+xdotool mousemove --window "$win" 140 440 click 1
 sleep 1.8
 import -window "$win" "$shot_dir/chapters-before-reader.png"
-xdotool mousemove --window "$win" 240 430 click 1
+xdotool mousemove --window "$win" 240 410 click 1
 sleep 1.4
 # The right third advances pages.
 for _ in 1 2 3 4; do
