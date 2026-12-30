@@ -1060,15 +1060,30 @@ Rectangle {
             anchors.fill: parent
             color: paper
         }
-        Image {
-            id: pageImage
+        Item {
+            id: pageStage
             anchors.fill: parent
             anchors.topMargin: root.footerShown ? 92 : 0
             anchors.bottomMargin: root.footerShown ? 120 : 0
-            fillMode: Image.PreserveAspectFit
-            cache: false
-            asynchronous: false
-            source: root.fileUrl(reader.page_file)
+            Image {
+                id: pageImage
+                anchors.centerIn: parent
+                readonly property bool rotated: {
+                    var pageW = sourceSize.width
+                    var pageH = sourceSize.height
+                    if (pageW <= 0 || pageH <= 0)
+                        return false
+                    return (pageW > pageH && root.width < root.height)
+                        || (pageW < pageH && root.width > root.height)
+                }
+                width: rotated ? pageStage.height : pageStage.width
+                height: rotated ? pageStage.width : pageStage.height
+                rotation: rotated ? 90 : 0
+                fillMode: Image.PreserveAspectFit
+                cache: false
+                asynchronous: false
+                source: root.fileUrl(reader.page_file)
+            }
         }
         MouseArea {
             id: pageTap

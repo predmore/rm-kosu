@@ -138,6 +138,21 @@ def cover_png(manga_id, title):
     return canvas.png()
 
 
+def landscape_page_png(title, page, count):
+    # Wider than tall, so a portrait screen should rotate it 90 degrees.
+    # Left is teal and right is rust, which become top and bottom after a
+    # clockwise turn.
+    canvas = Canvas(1200, 800, (248, 246, 240))
+    canvas.stroke_rect(24, 24, 1152, 752, (24, 24, 24), 6)
+    canvas.fill_rect(48, 48, 220, 704, (36, 58, 74))
+    canvas.fill_rect(932, 48, 220, 704, (180, 40, 40))
+    canvas.text_centered(80, title[:16], (24, 24, 24), 5)
+    canvas.text_centered(340, "PAGE", (24, 24, 24), 8)
+    canvas.text_centered(520, "%d / %d" % (page, count), (24, 24, 24), 6)
+    canvas.text_centered(700, "WIDE", (24, 24, 24), 5)
+    return canvas.png()
+
+
 def page_png(title, page, count):
     canvas = Canvas(810, 1080, (248, 246, 240))
     canvas.stroke_rect(28, 28, 754, 1024, (24, 24, 24), 6)
@@ -344,6 +359,10 @@ class Handler(BaseHTTPRequestHandler):
                 count = 2
             elif chapter_id % 10 == 3 or chapter_id == 103:
                 count = 4
+            # Harbor Lights page 2 is a landscape spread.
+            if chapter_id == 103 and page == 2:
+                self._send(200, landscape_page_png(title, page, count), "image/png")
+                return
             self._send(200, page_png(title, page, count), "image/png")
             return
         self._send(404, "missing", "text/plain")
