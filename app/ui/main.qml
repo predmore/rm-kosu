@@ -20,7 +20,12 @@ Rectangle {
     readonly property int tap: 68
     readonly property int pad: 28
 
-    property string screen: "setup"
+    // Stay on "startup" until the backend says whether a server is saved.
+    property string screen: "startup"
+    property bool startupGreeting: true
+    property bool startupSlow: false
+    property int startupTimeout: 10000
+    property int startupLast: 0
     property var snapshot: ({})
     property var shelf: ({})
     property var chaptersState: ({})
@@ -49,7 +54,12 @@ Rectangle {
             try {
                 data = JSON.parse(contents)
             } catch (e) {
-                if (replyType === root.statusRequest) {
+                if (root.screen === "startup") {
+                    if (root.ownsStatus(replyType))
+                        root.leaveStartup("Kosu could not start. Exit and open it again.")
+                } else if (replyType <= root.startupLast) {
+                    return
+                } else if (replyType === root.statusRequest) {
                     root.busy = false
                     root.statusText = "Kosu sent a reply this app could not read."
                 }
@@ -187,7 +197,69 @@ Rectangle {
         })
     }
 
+    function startUp() {
+        startupSlow = false
+        startupTimer.restart()
+        startupLast = requestType + 1
+        if (startupGreeting)
+            send({op: "hello"})
+        else
+            send({op: "library", refresh: true})
+    }
+
+    function leaveStartup(message) {
+        startupTimer.stop()
+        startupSlow = false
+        busy = false
+        statusText = message
+        fillSetup()
+        screen = "setup"
+    }
+
+    // Returns true when the reply carries the library for handleReply to show.
+    function handleStartup(data, replyType) {
+        if (startupGreeting) {
+            // AppLoad can drop a request sent before the backend connects.
+            // The backend then sends its own greeting, so accept either one.
+            var known = data && data.ok && (data.has_server === true || data.has_server === false)
+            if (!known) {
+                if (ownsStatus(replyType))
+                    leaveStartup("Kosu could not start. Exit and open it again.")
+                return false
+            }
+            startupGreeting = false
+            snapshot = data
+            if (data.has_server) {
+                fillSetup()
+                startUp()
+            } else {
+                leaveStartup("")
+            }
+            return false
+        }
+        if (!ownsStatus(replyType))
+            return false
+        if (!data || !data.ok) {
+            leaveStartup(friendlyError(data ? data.error : ""))
+            return false
+        }
+        if (!data.sections) {
+            leaveStartup(friendlyError(""))
+            return false
+        }
+        startupTimer.stop()
+        startupSlow = false
+        return true
+    }
+
     function handleReply(data, replyType) {
+        if (screen === "startup") {
+            if (!handleStartup(data, replyType))
+                return
+        } else if (replyType <= startupLast) {
+            // A late startup reply must not close Setup.
+            return
+        }
         var coverReply = isCoverReply(replyType)
         if (coverReply)
             delete coverRequests[replyType]
@@ -344,7 +416,13 @@ Rectangle {
             hideKeyboard()
     }
 
-    Component.onCompleted: send({op: "hello"})
+    Component.onCompleted: startUp()
+
+    Timer {
+        id: startupTimer
+        interval: root.startupTimeout
+        onTriggered: root.startupSlow = true
+    }
 
     Item {
         id: keyboardSink
@@ -484,12 +562,67 @@ Rectangle {
         anchors.leftMargin: pad
         anchors.rightMargin: pad
         anchors.topMargin: 10
-        visible: root.screen !== "reader" && (statusText !== "" || busy)
+        visible: root.screen !== "reader" && root.screen !== "startup" && (statusText !== "" || busy)
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
         font.pixelSize: 24
         color: root.busy || statusText === "Saved for offline reading." || statusText === "End of chapter" ? mute : "#8a1c1c"
         text: root.busy ? "Loading…" : statusText
+    }
+
+    // Startup
+    Item {
+        visible: root.screen === "startup"
+        anchors.fill: parent
+        Text {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: pad
+            y: Math.round(parent.height / 2) - 80
+            height: 100
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            font.pixelSize: 28
+            color: root.startupSlow ? ink : mute
+            text: {
+                if (root.startupSlow)
+                    return "This is taking longer than expected."
+                return root.startupGreeting ? "Loading…" : "Loading your library…"
+            }
+        }
+        Row {
+            visible: root.startupSlow
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Math.round(parent.height / 2) + 46
+            spacing: 20
+            Repeater {
+                model: root.startupGreeting ? ["Try again", "Setup"] : ["Setup"]
+                Rectangle {
+                    width: 190
+                    height: tap
+                    radius: 4
+                    color: card
+                    border.width: 2
+                    border.color: ink
+                    Text {
+                        anchors.centerIn: parent
+                        color: ink
+                        font.pixelSize: 22
+                        text: modelData
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (modelData === "Try again")
+                                root.startUp()
+                            else
+                                root.leaveStartup("")
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // Setup

@@ -365,3 +365,17 @@ func TestHandleUnknownOp(t *testing.T) {
 		t.Fatal(reply)
 	}
 }
+
+func TestEmptyShelfEncodesList(t *testing.T) {
+	store, _ := OpenStore(t.TempDir())
+	app := NewApp(store)
+	if err := app.SaveServer("http://127.0.0.1:1", "none", "", "", "mock"); err != nil {
+		t.Fatal(err)
+	}
+	app.Library = LibraryCache{Mangas: []Manga{{ID: 1, Title: "Done"}}}
+	app.Settings.UnreadOnly = true
+	reply := app.Handle(`{"op":"library"}`)
+	if !strings.Contains(reply, `"sections":[]`) {
+		t.Fatal(reply)
+	}
+}
