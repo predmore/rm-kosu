@@ -98,6 +98,9 @@ type LibraryCache struct {
 	Categories []Category `json:"categories"`
 	Mangas     []Manga    `json:"mangas"`
 	SavedAt    int64      `json:"saved_at"`
+	ServerID   string     `json:"server_id,omitempty"`
+
+	ChapterLists map[string]ChapterList `json:"chapter_lists,omitempty"`
 }
 
 type ShelfSection struct {

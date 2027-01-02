@@ -24,6 +24,7 @@ type Request struct {
 	UnreadOnly    bool   `json:"unread_only"`
 	CategoryID    *int   `json:"category_id"`
 	ClearCategory bool   `json:"clear_category"`
+	ToLibrary     bool   `json:"to_library"`
 }
 
 func (a *App) Handle(raw string) string {
@@ -74,6 +75,8 @@ func (a *App) dispatch(req Request) (map[string]any, error) {
 		return a.Chapters(req.MangaID, req.Refresh)
 	case "open":
 		return a.OpenChapter(req.MangaID, req.ChapterID, req.StartAtFirst)
+	case "continue":
+		return a.ContinueReading()
 	case "turn":
 		return a.Turn(req.Delta)
 	case "page":
@@ -95,7 +98,7 @@ func (a *App) dispatch(req Request) (map[string]any, error) {
 		if err := a.CloseChapter(); err != nil {
 			return nil, err
 		}
-		if mangaID != 0 {
+		if mangaID != 0 && !req.ToLibrary {
 			if chapters, err := a.Chapters(mangaID, false); err == nil {
 				chapters["closed"] = true
 				return chapters, nil

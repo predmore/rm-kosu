@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -294,7 +295,12 @@ func asInt(value any) int {
 	}
 }
 
+// asInt64 also reads strings, which is how Suwayomi encodes timestamps.
 func asInt64(value any) int64 {
+	if text, ok := value.(string); ok {
+		n, _ := strconv.ParseInt(strings.TrimSpace(text), 10, 64)
+		return n
+	}
 	return int64(asInt(value))
 }
 
@@ -332,13 +338,21 @@ func mapManga(node map[string]any) Manga {
 		manga.LastReadPage = asInt(last["lastPageRead"])
 		manga.LastReadAt = asInt64(last["lastReadAt"])
 		manga.LastReadFinished = asBool(last["isRead"])
-		manga.LastReadName = asString(last["name"])
+		manga.LastReadName = summaryLabel(last)
 	}
 	if first, ok := node["firstUnreadChapter"].(map[string]any); ok {
 		manga.FirstUnreadChapterID = asInt(first["id"])
-		manga.FirstUnreadName = asString(first["name"])
+		manga.FirstUnreadName = summaryLabel(first)
 	}
 	return manga
+}
+
+func summaryLabel(node map[string]any) string {
+	chapter := mapChapter(node)
+	if chapter.Name == "" && chapter.ChapterNumber == 0 {
+		return ""
+	}
+	return ChapterLabel(chapter)
 }
 
 func asFloat(value any) float64 {
