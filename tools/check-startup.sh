@@ -97,6 +97,7 @@ PY
 
 # Same stub as the desktop preview. With "drop", the first request is lost
 # and the backend's own greeting arrives on type 100, as AppLoad can do.
+# With "flaky", the first request fails only after a retry is sent.
 cp "$root/desktop/net/asivery/AppLoad/qmldir" "$data/imports/net/asivery/AppLoad/"
 cat >"$data/stub.qml" <<'QML'
 import QtQuick 2.5
@@ -105,10 +106,22 @@ Item {
     id: stub
     property string applicationID: ""
     property bool drop: DROP
+    property bool flaky: FLAKY
+    property int held: 0
     signal messageReceived(int type, string contents)
 
     function sendMessage(type, contents) {
         var replyType = type + 1000
+        if (stub.flaky) {
+            stub.flaky = false
+            stub.held = replyType
+            return
+        }
+        if (stub.held) {
+            stub.messageReceived(stub.held, "not json")
+            stub.messageReceived(stub.held, "{\"ok\":false,\"error\":\"network\"}")
+            stub.held = 0
+        }
         if (stub.drop) {
             stub.drop = false
             replyType = 100
@@ -243,10 +256,12 @@ launch() {
   echo "$1" >"$mode_file"
   shift
   drop=false
+  flaky=false
+  [ "${1:-}" = flaky ] && flaky=true
   short=false
   [ "${1:-}" = drop ] && drop=true
-  [ "${1:-}" = short ] && short=true
-  sed "s/DROP/$drop/" "$data/stub.qml" >"$data/imports/net/asivery/AppLoad/AppLoad.qml"
+  [ "${1:-}" = short ] || [ "${1:-}" = flaky ] && short=true
+  sed "s/DROP/$drop/; s/FLAKY/$flaky/" "$data/stub.qml" >"$data/imports/net/asivery/AppLoad/AppLoad.qml"
   sed "s/SHORT/$short/" "$data/harness.in" >"$data/harness.qml"
   qmlscene "$data/harness.qml" >"$qml_log" 2>&1 &
   qml_pid=$!
@@ -367,6 +382,22 @@ wait_screen library
 expect_screens "retry after silence" "startup library"
 echo ok >"$mode_file"
 
+# A failed first request does not cancel the retry.
+launch ok flaky
+sleep 2
+tap 300 620
+wait_screen library
+expect_screens "failed request before retry" "startup library"
+
+# Choosing Setup before any greeting keeps Setup open after the greeting.
+launch hold-hello short
+sleep 2
+tap 510 620
+wait_screen setup
+echo ok >"$mode_file"
+sleep 1.5
+expect_screens "setup before greeting" "startup setup"
+
 # Exit works while waiting.
 launch hold-hello
 sleep 0.5
@@ -379,7 +410,7 @@ fi
 # Unreadable replies fall back to the connection screen.
 launch garbage-library
 wait_screen setup
-grep -q "STATUS=Kosu sent a reply" "$qml_log" || fail "unreadable reply had no message"
+grep -q "STATUS=Kosu could not start" "$qml_log" || fail "unreadable reply had no message"
 expect_screens "unreadable reply" "startup setup"
 
 # A rejected session with no cached library opens the filled-in form.

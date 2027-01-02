@@ -25,7 +25,7 @@ Rectangle {
     property bool startupGreeting: true
     property bool startupSlow: false
     property int startupTimeout: 10000
-    property int startupFirst: 0
+    property int startupLast: 0
     property var snapshot: ({})
     property var shelf: ({})
     property var chaptersState: ({})
@@ -55,8 +55,10 @@ Rectangle {
                 data = JSON.parse(contents)
             } catch (e) {
                 if (root.screen === "startup") {
-                    if (replyType >= root.startupFirst)
-                        root.leaveStartup("Kosu sent a reply this app could not read.")
+                    if (root.ownsStatus(replyType))
+                        root.leaveStartup("Kosu could not start. Exit and open it again.")
+                } else if (replyType <= root.startupLast) {
+                    return
                 } else if (replyType === root.statusRequest) {
                     root.busy = false
                     root.statusText = "Kosu sent a reply this app could not read."
@@ -198,9 +200,7 @@ Rectangle {
     function startUp() {
         startupSlow = false
         startupTimer.restart()
-        var next = requestType + 1
-        if (startupFirst === 0)
-            startupFirst = next
+        startupLast = requestType + 1
         if (startupGreeting)
             send({op: "hello"})
         else
@@ -214,7 +214,6 @@ Rectangle {
         statusText = message
         fillSetup()
         screen = "setup"
-        setupHold = statusRequest
     }
 
     // Returns true when the reply carries the library for handleReply to show.
@@ -224,12 +223,11 @@ Rectangle {
             // The backend then sends its own greeting, so accept either one.
             var known = data && data.ok && (data.has_server === true || data.has_server === false)
             if (!known) {
-                if (replyType >= startupFirst)
+                if (ownsStatus(replyType))
                     leaveStartup("Kosu could not start. Exit and open it again.")
                 return false
             }
             startupGreeting = false
-            startupFirst = 0
             snapshot = data
             if (data.has_server) {
                 fillSetup()
@@ -239,7 +237,7 @@ Rectangle {
             }
             return false
         }
-        if (replyType < startupFirst)
+        if (!ownsStatus(replyType))
             return false
         if (!data || !data.ok) {
             leaveStartup(friendlyError(data ? data.error : ""))
@@ -251,13 +249,17 @@ Rectangle {
         }
         startupTimer.stop()
         startupSlow = false
-        statusRequest = replyType
         return true
     }
 
     function handleReply(data, replyType) {
-        if (screen === "startup" && !handleStartup(data, replyType))
+        if (screen === "startup") {
+            if (!handleStartup(data, replyType))
+                return
+        } else if (replyType <= startupLast) {
+            // A late startup reply must not close Setup.
             return
+        }
         var coverReply = isCoverReply(replyType)
         if (coverReply)
             delete coverRequests[replyType]
@@ -312,7 +314,7 @@ Rectangle {
         }
         if (screen !== "setup")
             hideKeyboard()
-        if (data.has_server === true && screen === "setup" && ownsStatus(replyType) && replyType !== setupHold) {
+        if (data.has_server === true && screen === "setup" && ownsStatus(replyType)) {
             fillSetup()
             send({op: "library", refresh: true})
         }
