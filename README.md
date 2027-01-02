@@ -57,6 +57,8 @@ Without Vellum, download `rm-kosu-aarch64.tar.gz` or `rm-kosu-armv7.tar.gz`, ext
 2. Choose the server's authentication and enter credentials if it uses them.
 3. Tap **Connect**. The library loads from the server.
 
+Later launches go straight to the library. Tap **Setup** in the library header to change the server or sign in again. If Kosu cannot load the library and has no saved copy, it opens the connection screen with the error.
+
 Settings, progress, and the page cache live in `/home/root/.local/share/rm-kosu` on the tablet.
 
 ## For developers

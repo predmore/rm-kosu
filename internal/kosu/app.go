@@ -186,6 +186,10 @@ func (a *App) Shelf(refresh bool) (map[string]any, error) {
 		decorated = append(decorated, a.decorateManga(manga))
 	}
 	sections := PrepareShelf(decorated, a.Library.Categories, a.Settings, progress)
+	if sections == nil {
+		// The UI only opens the library when sections is a list.
+		sections = []ShelfSection{}
+	}
 	return map[string]any{
 		"offline":    offline,
 		"categories": a.Library.Categories,
