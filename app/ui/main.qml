@@ -39,6 +39,9 @@ Rectangle {
     property int statusRequest: 0
     property int setupHold: 0
     property var coverRequests: ({})
+    readonly property var resume: shelf["continue"] || null
+    property bool closeToLibrary: false
+    property int resumeRequest: 0
     readonly property bool canPrev: (reader.page || 0) > 1
 
     readonly property int shelfCols: Math.max(2, Math.floor((width - pad * 2 + 18) / 210))
@@ -109,6 +112,10 @@ Rectangle {
             return "The server rejected that username or password."
         if (code === "password_required")
             return "Enter the password for this server."
+        if (code === "not_downloaded")
+            return "This chapter isn't downloaded. Connect and try again."
+        if (code === "no_progress")
+            return "Open a chapter first."
         if (code === "before_start")
             return "This is the first page."
         if (code === "no_session")
@@ -266,8 +273,20 @@ Rectangle {
         if (!coverReply && ownsStatus(replyType))
             busy = false
         if (!data.ok) {
-            if (!coverReply && ownsStatus(replyType))
+            if (!coverReply && ownsStatus(replyType)) {
                 statusText = friendlyError(data.error)
+                if (data.error === "not_downloaded" && resume) {
+                    var offlineShelf = ({})
+                    for (var offlineKey in shelf)
+                        offlineShelf[offlineKey] = shelf[offlineKey]
+                    var offlineResume = ({})
+                    for (var resumeKey in resume)
+                        offlineResume[resumeKey] = resume[resumeKey]
+                    offlineResume.unavailable = true
+                    offlineShelf["continue"] = offlineResume
+                    shelf = offlineShelf
+                }
+            }
             return
         }
         if (data.saved) {
@@ -396,7 +415,42 @@ Rectangle {
         if (!chapterId)
             return
         readerTitle = chaptersState.manga.title
+        closeToLibrary = false
         send({op: "open", manga_id: chaptersState.manga.id, chapter_id: chapterId, start_at_first: false})
+    }
+
+    function resumeReading() {
+        if (!resume)
+            return
+        readerTitle = resume.chapter_title || ""
+        closeToLibrary = true
+        send({op: "continue"})
+        resumeRequest = statusRequest
+    }
+
+    // The part of the detail line that must survive truncation.
+    function resumeLead() {
+        if (!resume)
+            return ""
+        var parts = []
+        var number = resume.chapter_number > 0 ? "Ch. " + resume.chapter_number : ""
+        if (resume.unavailable) {
+            parts.push(statusText === friendlyError("not_downloaded") ? "Still offline" : "Offline")
+            if (number)
+                parts.push(number)
+            if (resume.state === "resume")
+                parts.push("p. " + ((resume.index || 0) + 1) + (resume.page_count > 0 ? "/" + resume.page_count : ""))
+        } else if (resume.state === "next") {
+            parts.push(number || resume.chapter_name ? "Up next" : "Next chapter")
+            if (number)
+                parts.push(number)
+        } else {
+            if (number)
+                parts.push(number)
+            var page = "p. " + ((resume.index || 0) + 1)
+            parts.push(resume.page_count > 0 ? page + "/" + resume.page_count : page)
+        }
+        return parts.join("  ·  ")
     }
 
     function applySettings(sort, unreadOnly, category, clearCategory) {
@@ -562,7 +616,7 @@ Rectangle {
         anchors.leftMargin: pad
         anchors.rightMargin: pad
         anchors.topMargin: 10
-        visible: root.screen !== "reader" && root.screen !== "startup" && (statusText !== "" || busy)
+        visible: root.screen !== "reader" && root.screen !== "startup" && !resumeCard.opening && (statusText !== "" || busy)
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
         font.pixelSize: 24
@@ -809,10 +863,143 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         clip: true
+        // Continue reading. It sits above the filters because it ignores them.
+        Rectangle {
+            id: resumeCard
+            readonly property real scaleUp: root.width >= 1300 ? 1.2 : 1
+            readonly property bool opening: root.resumeRequest !== 0 && root.resumeRequest === root.statusRequest && root.busy
+            readonly property bool unavailable: !!root.resume && !!root.resume.unavailable
+            visible: !!root.resume
+            x: pad
+            y: 16
+            width: parent.width - pad * 2
+            height: Math.max(Math.round(128 * scaleUp), resumeText.height + 36)
+            radius: 4
+            color: card
+            border.width: 2
+            border.color: ink
+            Rectangle {
+                id: resumeCover
+                x: 14
+                anchors.verticalCenter: parent.verticalCenter
+                height: Math.round(100 * resumeCard.scaleUp)
+                width: Math.round(height * 0.7)
+                color: "#e6e0d4"
+                border.width: 1
+                border.color: ink
+                clip: true
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    fillMode: Image.PreserveAspectCrop
+                    cache: false
+                    source: root.resume ? root.fileUrl(root.resume.cover_file) : ""
+                    visible: !!root.resume && !!root.resume.cover_file
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: !!root.resume && !root.resume.cover_file
+                    font.pixelSize: Math.round(36 * resumeCard.scaleUp)
+                    color: ink
+                    text: root.resume ? (root.resume.letter || "?") : ""
+                }
+            }
+            Column {
+                id: resumeText
+                anchors.left: resumeCover.right
+                anchors.leftMargin: 18
+                anchors.right: resumeButton.left
+                anchors.rightMargin: 18
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    font.pixelSize: Math.round(26 * resumeCard.scaleUp)
+                    font.bold: true
+                    color: ink
+                    text: root.resume ? root.resume.manga_title : ""
+                }
+                Item {
+                    width: parent.width
+                    height: resumeLead.implicitHeight
+                    Text {
+                        id: resumeLead
+                        width: Math.min(implicitWidth, parent.width)
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        font.pixelSize: Math.round(21 * resumeCard.scaleUp)
+                        color: "#2e2b27"
+                        text: root.resumeLead()
+                    }
+                    Text {
+                        anchors.left: resumeLead.right
+                        anchors.right: parent.right
+                        visible: width > 60
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        font.pixelSize: resumeLead.font.pixelSize
+                        color: resumeLead.color
+                        text: {
+                            var name = root.resume && !resumeCard.unavailable ? (root.resume.chapter_name || "") : ""
+                            if (!name)
+                                return ""
+                            return resumeLead.text ? "  ·  " + name : name
+                        }
+                    }
+                }
+                Rectangle {
+                    visible: !!root.resume && root.resume.state === "resume" && root.resume.page_count > 0
+                    width: resumeCard.scaleUp > 1 ? Math.min(parent.width, 640) : parent.width
+                    height: 8
+                    color: "#bdb5a6"
+                    Rectangle {
+                        width: root.resume && root.resume.page_count > 0 ? parent.width * Math.min(1, ((root.resume.index || 0) + 1) / root.resume.page_count) : 0
+                        height: parent.height
+                        color: ink
+                    }
+                }
+            }
+            Rectangle {
+                id: resumeButton
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.round(156 * resumeCard.scaleUp)
+                height: Math.round(tap * resumeCard.scaleUp)
+                radius: 4
+                color: resumeCard.unavailable ? card : ink
+                border.width: 2
+                border.color: ink
+                Text {
+                    anchors.centerIn: parent
+                    color: resumeCard.unavailable ? ink : paper
+                    font.pixelSize: Math.round(22 * resumeCard.scaleUp)
+                    font.bold: true
+                    text: {
+                        if (resumeCard.opening)
+                            return "Opening…"
+                        if (resumeCard.unavailable)
+                            return "Retry"
+                        return root.resume && root.resume.state === "next" ? "Read next" : "Continue"
+                    }
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    if (!resumeCard.opening)
+                        root.resumeReading()
+                }
+            }
+        }
         Row {
             id: libraryTools
-            anchors.top: parent.top
-            anchors.topMargin: 12
+            anchors.top: root.resume ? resumeCard.bottom : parent.top
+            anchors.topMargin: root.resume ? 22 : 12
             anchors.left: parent.left
             anchors.leftMargin: pad
             spacing: 10
@@ -1171,6 +1358,7 @@ Rectangle {
                         anchors.fill: parent
                         onClicked: {
                             root.readerTitle = modelData.label
+                            root.closeToLibrary = false
                             send({
                                 op: "open",
                                 manga_id: chaptersState.manga.id,
@@ -1332,7 +1520,7 @@ Rectangle {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: send({op: "close_chapter"})
+                    onClicked: send({op: "close_chapter", to_library: root.closeToLibrary})
                 }
             }
         }

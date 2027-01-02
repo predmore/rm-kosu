@@ -15,6 +15,7 @@ type App struct {
 	Session      *Session
 	openManga    Manga
 	openChapters []Chapter
+	offline      bool
 }
 
 type Session struct {
@@ -153,6 +154,11 @@ func (a *App) Shelf(refresh bool) (map[string]any, error) {
 		return nil, fmt.Errorf("no_server")
 	}
 	offline := false
+	if a.Library.ServerID != "" && a.Library.ServerID != server.ID {
+		a.Library = LibraryCache{}
+		a.openManga, a.openChapters = Manga{}, nil
+	}
+	fetched := false
 	if refresh || len(a.Library.Mangas) == 0 {
 		client, err := a.client()
 		if err != nil {
@@ -171,11 +177,18 @@ func (a *App) Shelf(refresh bool) (map[string]any, error) {
 				}
 				offline = true
 			} else {
-				a.Library = LibraryCache{Categories: categories, Mangas: mangas, SavedAt: time.Now().Unix()}
+				fetched = true
+				a.Library = LibraryCache{
+					Categories: categories, Mangas: mangas, SavedAt: time.Now().Unix(),
+					ServerID: server.ID, ChapterLists: a.Library.ChapterLists,
+				}
 				_ = a.Store.SaveLibrary(a.Library)
 				a.pushDirty()
 			}
 		}
+	}
+	if refresh || fetched || offline {
+		a.offline = offline
 	}
 	progress := a.progressMap()
 	decorated := make([]Manga, 0, len(a.Library.Mangas))
@@ -197,6 +210,7 @@ func (a *App) Shelf(refresh bool) (map[string]any, error) {
 		"settings":   a.publicSettings(),
 		"server":     server.Name,
 		"server_id":  server.ID,
+		"continue":   a.continueTarget(fetched),
 	}, nil
 }
 
@@ -254,6 +268,8 @@ func (a *App) Chapters(mangaID int, refresh bool) (map[string]any, error) {
 		merged, _ := MergeProgress(record, sorted[i], mangaID)
 		progress[fmt.Sprintf("%d", sorted[i].ID)] = merged
 	}
+	a.offline = false
+	a.rememberChapters(mangaID, chapters, time.Now().Unix())
 	a.openManga = manga
 	a.openChapters = sorted
 	_ = a.Store.SaveProgress(a.Progress)
@@ -509,7 +525,14 @@ func (a *App) recordProgress(index int, opening bool) {
 		index = RetainSavedPage(previous, index)
 		a.Session.Index = index
 	}
-	record := TouchProgress(previous, a.Session.MangaID, a.Session.ChapterID, a.Session.MangaTitle, a.Session.ChapterTitle, index, len(a.Session.Pages), time.Now().Unix())
+	now := time.Now().Unix()
+	// Keep the chapter on screen the newest one, even within the same second.
+	for _, other := range progress {
+		if other.ChapterID != a.Session.ChapterID && other.UpdatedAt >= now && other.UpdatedAt-now < 60 {
+			now = other.UpdatedAt + 1
+		}
+	}
+	record := TouchProgress(previous, a.Session.MangaID, a.Session.ChapterID, a.Session.MangaTitle, a.Session.ChapterTitle, index, len(a.Session.Pages), now)
 	progress[key] = record
 	_ = a.Store.SaveProgress(a.Progress)
 	a.pushOne(record)

@@ -9,11 +9,12 @@ If you already read in KOReader, use the [Kosu KOReader plugin](https://github.c
 ## What you can do
 
 - Connect to your Suwayomi server. Authentication can be none, Basic, UI login, or Simple login.
+- Tap **Continue** at the top of the library to reopen the title you read last, at the same chapter and page. When that chapter is finished, the card offers the next unread one. **Close** then returns to the library. The card ignores the category and unread filters and stays hidden until you have read something.
 - Browse the library as a cover grid, grouped by Suwayomi category. Titles with unread chapters show a count on the cover. A title in more than one category appears in each group.
 - Filter by category, sort by title, reverse title, unread count, or last read, and hide titles with nothing unread.
 - Open a title to see its cover, author, chapter count, and chapter list. Chapters are listed newest first. **Continue** and **Save** sit under the header, and **Continue** resumes the last chapter you were reading.
 - Read with the page filling the screen. A page whose orientation differs from the screen rotates 90 degrees so it can fill the display; square pages stay upright. Tap the right third of the screen to advance, the left third to go back, or swipe. Tap the center to show the title, page count, **Previous**, **Next**, **Close**, and **Exit**. Tap the center again to hide that overlay and return to the full page.
-- Leave Kosu with **Exit**. Other screens keep **Exit** in the header. **Close** on the reader overlay returns to the chapter list.
+- Leave Kosu with **Exit**. Other screens keep **Exit** in the header. **Close** on the reader overlay returns to the chapter list, or to the library if you opened the chapter from there.
 - Resume at the last page you opened. Progress is kept on the tablet and sent back to Suwayomi when the server is reachable.
 - Tap **Save** on a title to download its chapters and keep those files on the tablet. Other pages stay in a 256 MB cache. Older cached pages are removed when that cache is full. Saved titles stay outside that limit.
 

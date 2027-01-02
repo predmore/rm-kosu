@@ -208,6 +208,19 @@ func (s *Store) FindPage(serverID string, chapterID, index int) string {
 	return ""
 }
 
+// HasPage reports whether a page is cached without creating directories.
+func (s *Store) HasPage(serverID string, chapterID, index int) bool {
+	server, err := SafeID(serverID)
+	if err != nil {
+		return false
+	}
+	dir := filepath.Join(s.cacheRoot(), "pages", server, fmt.Sprint(chapterID))
+	if _, err := os.Stat(filepath.Join(dir, "manifest.json")); err != nil {
+		return false
+	}
+	return s.FindPage(serverID, chapterID, index) != ""
+}
+
 func dirSize(path string) int64 {
 	var total int64
 	_ = filepath.Walk(path, func(_ string, info os.FileInfo, err error) error {
